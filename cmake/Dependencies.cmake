@@ -74,3 +74,15 @@ FetchContent_Declare(stb
 FetchContent_MakeAvailable(stb)
 add_library(tmui_stb INTERFACE)
 target_include_directories(tmui_stb SYSTEM INTERFACE "${stb_SOURCE_DIR}")
+
+# --- doctest: unit tests ---
+if(TMUI_BUILD_TESTS)
+    FetchContent_Declare(doctest
+        GIT_REPOSITORY https://github.com/doctest/doctest.git
+        GIT_TAG v2.5.3
+        GIT_SHALLOW TRUE
+        SYSTEM
+    )
+    set(DOCTEST_NO_INSTALL ON CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(doctest)
+endif()

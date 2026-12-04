@@ -1,0 +1,121 @@
+#include "tmui/Theme.hpp"
+#include "tmui/theme/Tokens.hpp"
+
+#include <RmlUi/Core/Context.h>
+#include <RmlUi/Core/ElementDocument.h>
+
+#include <algorithm>
+#include <cstdio>
+
+namespace tmui {
+
+std::string Color::rcss() const
+{
+    char text[10];
+    std::snprintf(text, sizeof(text), "#%02x%02x%02x%02x", r, g, b, a);
+    return text;
+}
+
+// --- Palettes ---
+
+namespace {
+
+std::vector<Palette>& paletteList()
+{
+    static std::vector<Palette> list = [] {
+        std::vector<Palette> palettes;
+        for (const tokens::PaletteData& data : tokens::palettes)
+            palettes.push_back({data.id, data.name, data.description, data.dark, data.light});
+        return palettes;
+    }();
+    return list;
+}
+
+} // namespace
+
+const std::vector<Palette>& Palettes::all() { return paletteList(); }
+
+void Palettes::add(Palette palette)
+{
+    auto& list = paletteList();
+    auto existing = std::find_if(list.begin(), list.end(), [&](const Palette& p) { return p.id == palette.id; });
+    if (existing != list.end())
+        *existing = std::move(palette);
+    else
+        list.push_back(std::move(palette));
+}
+
+const Palette& Palettes::byId(std::string_view id)
+{
+    const auto& list = paletteList();
+    auto found = std::find_if(list.begin(), list.end(), [&](const Palette& p) { return p.id == id; });
+    return found != list.end() ? *found : defaultPalette();
+}
+
+const Palette& Palettes::defaultPalette() { return paletteList().front(); }
+
+// --- Theme ---
+
+Theme::Theme(ThemeSettings settings) : settings_(std::move(settings)) {}
+
+std::vector<std::pair<std::string, std::string>> Theme::variables() const
+{
+    const Colors& c = colors();
+    std::vector<std::pair<std::string, std::string>> vars;
+    // Names match tools/gen_tokens.py, which writes the defaults into tm-tokens.rcss
+    auto color = [&](const char* name, const Color& value) { vars.emplace_back(name, value.rcss()); };
+    auto tone = [&](const char* name, const Tone& value) {
+        const std::string base = name;
+        vars.emplace_back("--tm-" + base, value.color.rcss());
+        vars.emplace_back("--tm-on-" + base, value.on.rcss());
+        vars.emplace_back("--tm-" + base + "-soft", value.soft.rcss());
+    };
+    color("--tm-background", c.background);
+    color("--tm-glow", c.glow);
+    color("--tm-glass", c.glass);
+    color("--tm-surface", c.surface);
+    color("--tm-surface-raised", c.surfaceRaised);
+    color("--tm-surface-sunken", c.surfaceSunken);
+    color("--tm-hairline", c.hairline);
+    color("--tm-outline", c.outline);
+    color("--tm-text", c.text);
+    color("--tm-text-muted", c.textMuted);
+    color("--tm-text-faint", c.textFaint);
+    tone("accent", c.accent);
+    tone("success", c.success);
+    tone("warning", c.warning);
+    tone("danger", c.danger);
+    tone("neutral", c.neutral);
+    color("--tm-scrim", c.scrim);
+    vars.emplace_back("--tm-font-text", font().family);
+    return vars;
+}
+
+void Theme::apply(Rml::ElementDocument* document) const
+{
+    if (!document)
+        return;
+    for (const auto& [name, value] : variables())
+        document->SetProperty(name, value);
+
+    document->SetClass("tm-dark", settings_.dark);
+    document->SetClass("tm-light", !settings_.dark);
+    document->SetClass("tm-solid", settings_.reduceTransparency);
+
+    // One tm-palette-<id> class, for app styles that differ by palette
+    const std::string current = "tm-palette-" + palette().id;
+    for (const Palette& p : Palettes::all()) {
+        const std::string name = "tm-palette-" + p.id;
+        document->SetClass(name, name == current);
+    }
+}
+
+void Theme::apply(Rml::Context* context) const
+{
+    if (!context)
+        return;
+    for (int i = 0; i < context->GetNumDocuments(); ++i)
+        apply(context->GetDocument(i));
+}
+
+} // namespace tmui

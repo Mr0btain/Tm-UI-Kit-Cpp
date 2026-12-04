@@ -23,7 +23,7 @@ Out of scope for now: Android, iOS, web, screen reader support (RmlUi has none),
 | UI library | RmlUi 6.3+ | MIT, `backdrop-filter` for glass, flexbox, CSS variables (6.3), IME on SDL, transitions |
 | Window/input | SDL3 | One backend on all targets, high DPI, IME, touch, file drop events, file dialogs, clipboard |
 | Renderer | DirectX 12 on Windows, OpenGL 3 on Linux and macOS | All three support RmlUi's filters; DX12 avoids weak OpenGL drivers on Windows arm64. RmlUi has no Metal renderer, macOS's GL 4.1 is enough |
-| Text | FreeType font engine; HarfBuzz decided in Phase 1 | RmlUi's HarfBuzz engine is a sample, not part of the library (Phase 0 finding) |
+| Text | FreeType font engine, system fallback fonts for CJK | RmlUi's HarfBuzz engine is only a sample; add it if an app needs complex scripts or color emoji |
 | Icons | SVG (RmlUi SVG plugin) | The Kotlin kit's PNGs are Feather icons, which exist as MIT SVGs |
 | Language | C++20 | |
 | Build | CMake 3.25+ with presets, dependencies through `FetchContent` pinned to tags | No package manager required by apps; system packages allowed with an option |
@@ -53,10 +53,11 @@ styling lives in RCSS.
 ### Theme
 
 - `tm-tokens.json` holds palettes (dark and light for each), the type scale, spacing, corner radii, control sizes.
-- `tools/gen_tokens.py` turns it into `assets/rcss/palettes/*.rcss` (one block of `--tm-*` variables per palette and
-  mode) and `include/tm/theme/Tokens.hpp` (the same values for C++ drawing code). Generated files are committed, so
-  apps never need Python.
-- Components only use `var(--tm-...)`. Switching palette or dark/light swaps one variables sheet.
+- `tools/gen_tokens.py` turns it into `assets/rcss/tm-tokens.rcss` (every token as a `--tm-*` variable, the default
+  palette's colors, and the type classes) and `include/tmui/theme/Tokens.hpp` (the same values for C++). Generated
+  files are committed, so apps never need Python.
+- Components only use `var(--tm-...)`. `tmui::Theme::apply` sets the picked palette's colors and font as variables on
+  each document's body. Details in [THEME.md](THEME.md).
 - `tmui::Theme` is the runtime entry point: palette, font, dark mode, reduce transparency. Apps register their own
   palettes with `tmui::Palettes::add(...)` (same idea as `TmPalettes.all + own`).
 
@@ -108,7 +109,7 @@ Status and findings: [PHASE0.md](PHASE0.md).
 
 Prove the risky parts before building the kit.
 
-- CMake skeleton, presets for each target, RmlUi + SDL3 + FreeType + HarfBuzz pulled in and building.
+- CMake skeleton, presets for each target, RmlUi + SDL3 + FreeType pulled in and building.
 - Window on each target with the right renderer (DX12 on Windows, GL3 elsewhere), high DPI working.
 - Hand-written Bench dark variables, the backdrop glow, a glass panel blurring a scrolling list behind it.
 - One button with hover and press transitions, one text field with IME input.
@@ -120,6 +121,10 @@ Prove the risky parts before building the kit.
 default on some machines.
 
 ### Phase 1: Tokens and theme (about 1 week)
+
+Status: **done** on Linux arm64; CI runs the same tests on every target once there's a remote. How to use it:
+[THEME.md](THEME.md). Screenshots: `docs/phase1/`. Type classes are named `tm-title` and so on, so they don't
+collide with an app's own.
 
 - Write `tm-tokens.json` from `TmPalettes.kt`, `TmTypography.kt`, `TmSpacing.kt`, `TmShapes.kt`,
   `TmControlSize.kt`: Bench, Copper, Mono, each dark and light.

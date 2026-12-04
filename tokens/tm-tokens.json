@@ -1,0 +1,211 @@
+{
+  "$comment": [
+    "The kit's design tokens, from Tm-UI-Kit's theme package (TmPalettes, TmTypography, TmSpacing, TmShapes,",
+    "TmControlSize, TmFonts). tools/gen_tokens.py turns this into assets/rcss/tm-tokens.rcss and",
+    "include/tmui/theme/Tokens.hpp; run it after changing anything here.",
+    "Colors are #RRGGBB, with an alpha as #RRGGBB/0.16. A tone is a color, what goes on it (on), and the alpha",
+    "of its faint fill (soft). Sizes are in dp."
+  ],
+
+  "palettes": [
+    {
+      "id": "bench",
+      "name": "Bench",
+      "description": "Graphite with a soft blue accent",
+      "dark": {
+        "background": "#14171B",
+        "glow": "#7CC4FF/0.16",
+        "glass": "#1E232A/0.72",
+        "surface": "#1C2127",
+        "surfaceRaised": "#252B33",
+        "surfaceSunken": "#171B20",
+        "hairline": "#FFFFFF/0.08",
+        "outline": "#FFFFFF/0.18",
+        "text": "#E6EAF0",
+        "textMuted": "#98A2B0",
+        "textFaint": "#5F6873",
+        "accent": { "color": "#7CC4FF", "on": "#0B2236", "soft": 0.16 },
+        "success": { "color": "#6FD39A", "on": "#0A2A18", "soft": 0.16 },
+        "warning": { "color": "#F2B45A", "on": "#2E1D00", "soft": 0.16 },
+        "danger": { "color": "#F07A6A", "on": "#3A0E08", "soft": 0.16 },
+        "neutral": { "color": "#8A94A6", "on": "#161A20", "soft": 0.16 }
+      },
+      "light": {
+        "background": "#EEF1F5",
+        "glow": "#2F6FA8/0.10",
+        "glass": "#FFFFFF/0.70",
+        "surface": "#FFFFFF",
+        "surfaceRaised": "#F5F7FA",
+        "surfaceSunken": "#F0F3F6",
+        "hairline": "#1B2A3A/0.10",
+        "outline": "#1B2A3A/0.24",
+        "text": "#1A1F26",
+        "textMuted": "#56606C",
+        "textFaint": "#9AA3AD",
+        "accent": { "color": "#2F6FA8", "on": "#FFFFFF", "soft": 0.12 },
+        "success": { "color": "#1E7A4A", "on": "#FFFFFF", "soft": 0.12 },
+        "warning": { "color": "#9A5B00", "on": "#FFFFFF", "soft": 0.12 },
+        "danger": { "color": "#B3392B", "on": "#FFFFFF", "soft": 0.12 },
+        "neutral": { "color": "#5B6676", "on": "#FFFFFF", "soft": 0.12 }
+      }
+    },
+    {
+      "id": "copper",
+      "name": "Copper",
+      "description": "Warm brown with a copper accent",
+      "dark": {
+        "background": "#18130F",
+        "glow": "#E39B6B/0.14",
+        "glass": "#231B15/0.72",
+        "surface": "#211A15",
+        "surfaceRaised": "#2B231C",
+        "surfaceSunken": "#15100D",
+        "hairline": "#FFE8D6/0.08",
+        "outline": "#FFE8D6/0.18",
+        "text": "#EFE7DF",
+        "textMuted": "#B0A091",
+        "textFaint": "#6E6156",
+        "accent": { "color": "#E39B6B", "on": "#2B1406", "soft": 0.16 },
+        "success": { "color": "#8BCF8F", "on": "#0F2A11", "soft": 0.16 },
+        "warning": { "color": "#F2C35A", "on": "#2E2200", "soft": 0.16 },
+        "danger": { "color": "#F2676A", "on": "#3A0A0B", "soft": 0.16 },
+        "neutral": { "color": "#A39686", "on": "#1C1611", "soft": 0.16 }
+      },
+      "light": {
+        "background": "#F4EFEA",
+        "glow": "#9A5530/0.10",
+        "glass": "#FFFDFB/0.72",
+        "surface": "#FFFDFB",
+        "surfaceRaised": "#F9F4EF",
+        "surfaceSunken": "#F2ECE6",
+        "hairline": "#3A2414/0.10",
+        "outline": "#3A2414/0.24",
+        "text": "#2A211A",
+        "textMuted": "#6B5D51",
+        "textFaint": "#A8998C",
+        "accent": { "color": "#9A5530", "on": "#FFFFFF", "soft": 0.12 },
+        "success": { "color": "#2E7D3E", "on": "#FFFFFF", "soft": 0.12 },
+        "warning": { "color": "#8A6100", "on": "#FFFFFF", "soft": 0.12 },
+        "danger": { "color": "#B3262E", "on": "#FFFFFF", "soft": 0.12 },
+        "neutral": { "color": "#6E6257", "on": "#FFFFFF", "soft": 0.12 }
+      }
+    },
+    {
+      "id": "mono",
+      "name": "Mono",
+      "description": "Neutral greys, color for status",
+      "dark": {
+        "background": "#17181A",
+        "glow": "#FFFFFF/0.05",
+        "glass": "#202124/0.74",
+        "surface": "#1F2023",
+        "surfaceRaised": "#292A2E",
+        "surfaceSunken": "#131416",
+        "hairline": "#FFFFFF/0.09",
+        "outline": "#FFFFFF/0.22",
+        "text": "#ECECEE",
+        "textMuted": "#A3A4A9",
+        "textFaint": "#66676C",
+        "accent": { "color": "#E6E7EA", "on": "#17181A", "soft": 0.12 },
+        "success": { "color": "#7FD3A0", "on": "#0B2A17", "soft": 0.16 },
+        "warning": { "color": "#E8BC6A", "on": "#2E2000", "soft": 0.16 },
+        "danger": { "color": "#F08578", "on": "#3A0E08", "soft": 0.16 },
+        "neutral": { "color": "#9A9BA0", "on": "#17181A", "soft": 0.16 }
+      },
+      "light": {
+        "background": "#F2F2F3",
+        "glow": "#000000/0.04",
+        "glass": "#FFFFFF/0.72",
+        "surface": "#FFFFFF",
+        "surfaceRaised": "#F6F6F7",
+        "surfaceSunken": "#EEEEF0",
+        "hairline": "#000000/0.10",
+        "outline": "#000000/0.26",
+        "text": "#18191B",
+        "textMuted": "#55575C",
+        "textFaint": "#9C9EA3",
+        "accent": { "color": "#20242A", "on": "#FFFFFF", "soft": 0.08 },
+        "success": { "color": "#1E7A4A", "on": "#FFFFFF", "soft": 0.12 },
+        "warning": { "color": "#9A5B00", "on": "#FFFFFF", "soft": 0.12 },
+        "danger": { "color": "#B3392B", "on": "#FFFFFF", "soft": 0.12 },
+        "neutral": { "color": "#5F6168", "on": "#FFFFFF", "soft": 0.12 }
+      }
+    }
+  ],
+
+  "scrim": { "dark": "#000000/0.60", "light": "#000000/0.32" },
+
+  "fonts": [
+    {
+      "id": "barlow",
+      "name": "Barlow",
+      "description": "Compact and clear, the default",
+      "family": "Barlow",
+      "faces": [
+        { "file": "barlow_regular.ttf", "weight": 400 },
+        { "file": "barlow_medium.ttf", "weight": 500 },
+        { "file": "barlow_semibold.ttf", "weight": 600 },
+        { "file": "barlow_bold.ttf", "weight": 700 }
+      ]
+    },
+    {
+      "id": "atkinson",
+      "name": "Atkinson Hyperlegible",
+      "description": "Letters that are hard to mix up, good for shared screens",
+      "family": "Atkinson Hyperlegible",
+      "faces": [
+        { "file": "atkinson_regular.ttf", "weight": 400 },
+        { "file": "atkinson_bold.ttf", "weight": 700 }
+      ]
+    },
+    {
+      "id": "system",
+      "name": "System",
+      "description": "This device's own font",
+      "family": "Tm System",
+      "faces": []
+    }
+  ],
+
+  "mono": {
+    "family": "JetBrains Mono",
+    "faces": [
+      { "file": "jbmono_reg.ttf", "weight": 400 },
+      { "file": "jbmono_medium.ttf", "weight": 500 },
+      { "file": "jbmono_semibold.ttf", "weight": 600 },
+      { "file": "jbmono_bold.ttf", "weight": 700 }
+    ]
+  },
+
+  "typography": {
+    "display": { "font": "text", "weight": 600, "size": 28, "lineHeight": 34 },
+    "title": { "font": "text", "weight": 600, "size": 20, "lineHeight": 26 },
+    "subtitle": { "font": "text", "weight": 600, "size": 16, "lineHeight": 22 },
+    "bodyLarge": { "font": "text", "weight": 400, "size": 16, "lineHeight": 24 },
+    "body": { "font": "text", "weight": 400, "size": 14, "lineHeight": 20 },
+    "label": { "font": "text", "weight": 500, "size": 14, "lineHeight": 18 },
+    "caption": { "font": "text", "weight": 400, "size": 12, "lineHeight": 16 },
+    "numeric": { "font": "mono", "weight": 500, "size": 14, "lineHeight": 20 },
+    "numericLarge": { "font": "mono", "weight": 500, "size": 20, "lineHeight": 26 },
+    "numericDisplay": { "font": "mono", "weight": 600, "size": 28, "lineHeight": 34 },
+    "numericHero": { "font": "mono", "weight": 600, "size": 56, "lineHeight": 64 }
+  },
+
+  "spacing": { "xxs": 2, "xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24, "xxl": 32 },
+
+  "radius": { "chip": 6, "control": 10, "panel": 14, "sheet": 18, "pill": 9999 },
+
+  "controlSize": {
+    "small": { "height": 32, "padding": 12, "icon": 16 },
+    "medium": { "height": 40, "padding": 16, "icon": 18 },
+    "large": { "height": 52, "padding": 22, "icon": 20 }
+  },
+
+  "glass": {
+    "$comment": "haze uses a 28dp radius (about a 16dp sigma). RmlUi 6.3 ghosts at 16dp and up, see docs/PHASE0.md",
+    "blur": 12,
+    "noise": 0.04
+  },
+
+  "interaction": { "hoverAlpha": 0.06, "pressedAlpha": 0.12, "disabledAlpha": 0.4 }
+}

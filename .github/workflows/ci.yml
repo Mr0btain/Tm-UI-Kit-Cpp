@@ -51,6 +51,10 @@ jobs:
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }} --parallel
 
+      # Unit tests, and a check that the generated theme files match tokens/tm-tokens.json
+      - name: Test
+        run: ctest --test-dir build/${{ matrix.preset }} -C Release --output-on-failure
+
       - name: Screenshots and frame times (Linux)
         if: runner.os == 'Linux'
         env:
@@ -58,7 +62,8 @@ jobs:
         run: |
           mkdir -p out
           xvfb-run -a -s "-screen 0 1400x900x24" ${{ matrix.exe }} --screenshot out/dark.png
-          xvfb-run -a -s "-screen 0 1400x900x24" ${{ matrix.exe }} --light --screenshot out/light.png
+          xvfb-run -a -s "-screen 0 1400x900x24" ${{ matrix.exe }} --palette copper --light --font atkinson --scroll 330 --screenshot out/copper-light.png
+          xvfb-run -a -s "-screen 0 1400x900x24" ${{ matrix.exe }} --palette mono --font system --scroll 330 --screenshot out/mono-system.png
           xvfb-run -a -s "-screen 0 1400x900x24" ${{ matrix.exe }} --scroll 520 --screenshot out/glass-over-list.png
           xvfb-run -a -s "-screen 0 1400x900x24" ${{ matrix.exe }} --bench | tee out/bench.txt
           xvfb-run -a -s "-screen 0 1400x900x24" ${{ matrix.exe }} --solid --bench | tee out/bench-solid.txt

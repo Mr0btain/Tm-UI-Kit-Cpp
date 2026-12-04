@@ -22,12 +22,18 @@ if(TMUI_RENDERER STREQUAL "DX12" AND NOT WIN32)
     message(FATAL_ERROR "The DX12 renderer is only available on Windows")
 endif()
 
-option(TMUI_BUILD_SPIKE "Build the Phase 0 spike app" ${PROJECT_IS_TOP_LEVEL})
+option(TMUI_BUILD_SPIKE "Build the spike app" ${PROJECT_IS_TOP_LEVEL})
+option(TMUI_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
 
 include(cmake/Dependencies.cmake)
 
-add_subdirectory(src/core)
+add_subdirectory(src)
 
 if(TMUI_BUILD_SPIKE)
     add_subdirectory(spike)
+endif()
+
+if(TMUI_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
 endif()
