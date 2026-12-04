@@ -26,6 +26,7 @@ option(TMUI_BUILD_SPIKE "Build the spike app" ${PROJECT_IS_TOP_LEVEL})
 option(TMUI_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
 
 include(cmake/Dependencies.cmake)
+include(cmake/EmbedResources.cmake)
 
 add_subdirectory(src)
 

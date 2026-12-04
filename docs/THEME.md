@@ -10,33 +10,37 @@ same values as Tm-UI-Kit's `theme` package. Screens use them through RCSS variab
 | `tokens/tm-tokens.json` | The tokens. Edit this, then run `python3 tools/gen_tokens.py` |
 | `assets/rcss/tm-tokens.rcss` | Generated. Every token as a `--tm-*` variable on `body` (the default palette's colors), and the type classes |
 | `include/tmui/theme/Tokens.hpp` | Generated. The same tokens as C++ constants, in `tmui::tokens` |
-| `assets/rcss/tm-base.rcss` | Hand written. The basics RmlUi lacks, the backdrop, surfaces, glass, dividers, the hover/press tint, scrollbars |
+| `assets/rcss/tm-base.rcss` | Hand written. The basics RmlUi lacks, the backdrop, surfaces, glass, dividers, the hover/press tint and focus ring, scrollbars |
+| `assets/rcss/tm-components.rcss` | Hand written. The components: tm-button, menus, dialogs |
 | `include/tmui/Theme.hpp` | `tmui::Theme`, `tmui::Palettes`, `tmui::Fonts` |
 
 A test (`tokens-up-to-date`) fails if the generated files don't match the JSON.
 
 ## Using it
 
+With `tmui::App` (see [CORE.md](CORE.md)), the theme is part of the app:
+
 ```cpp
-#include <tmui/Assets.hpp>
-#include <tmui/Theme.hpp>
+auto app = tmui::App::create({.theme = {.palette = "copper", .font = "barlow", .dark = true}});
+app->loadDocument("app://screens/home.rml");
 
-Rml::Initialise();
-tmui::Fonts::load(tmui::assetsDir() + "/fonts");   // kit fonts, the device's font, and fallbacks for CJK
-
-tmui::Theme theme({.palette = "copper", .font = "barlow", .dark = true});
-context->LoadDocument("screen.rml");
-theme.apply(context);                               // after loading documents, and after any change
-
-theme.setDark(false);                               // the user flips to light mode
-theme.apply(context);
+app->theme().setDark(false);   // the user flips to light mode
+app->applyTheme();
 ```
 
-Each document links the two kit stylesheets before its own:
+Without App, after `tmui::initialise()` (which loads the kit's fonts, the device's font and CJK fallbacks):
+
+```cpp
+tmui::Theme theme({.palette = "copper"});
+theme.apply(context);          // every document in the context, and documents loaded later (dialogs, menus)
+```
+
+Each document links the kit stylesheets before its own:
 
 ```html
-<link type="text/rcss" href="tm-tokens.rcss"/>
-<link type="text/rcss" href="tm-base.rcss"/>
+<link type="text/rcss" href="tm://rcss/tm-tokens.rcss"/>
+<link type="text/rcss" href="tm://rcss/tm-base.rcss"/>
+<link type="text/rcss" href="tm://rcss/tm-components.rcss"/>
 ```
 
 `apply` sets the palette's colors and the text font as variables on each document's `body`, and these classes:
@@ -46,7 +50,7 @@ Each document links the two kit stylesheets before its own:
 
 | Group | Variables |
 |---|---|
-| Colors | `--tm-background`, `--tm-glow`, `--tm-glass`, `--tm-surface`, `--tm-surface-raised`, `--tm-surface-sunken`, `--tm-hairline`, `--tm-outline`, `--tm-text`, `--tm-text-muted`, `--tm-text-faint`, `--tm-scrim` |
+| Colors | `--tm-background`, `--tm-glow`, `--tm-glass`, `--tm-surface`, `--tm-surface-raised`, `--tm-surface-sunken`, `--tm-hairline`, `--tm-outline`, `--tm-text`, `--tm-text-muted`, `--tm-text-faint`, `--tm-scrim`, `--tm-scrollbar` (textFaint at half alpha) |
 | Tones | for each of `accent`, `success`, `warning`, `danger`, `neutral`: `--tm-<tone>`, `--tm-on-<tone>`, `--tm-<tone>-soft` |
 | Fonts | `--tm-font-text` (the picked font), `--tm-font-mono` (JetBrains Mono) |
 | Spacing | `--tm-space-xxs` 2, `xs` 4, `sm` 8, `md` 12, `lg` 16, `xl` 24, `xxl` 32 (dp) |
@@ -63,8 +67,10 @@ Each document links the two kit stylesheets before its own:
 - Text color: `tm-muted`, `tm-faint`.
 - Surfaces: `tm-surface` (with `tm-raised`, `tm-sunken`, `tm-borderless`), `tm-glass` with a `<div class="tm-noise"/>`
   first inside, `tm-divider` (with `tm-vertical`).
-- Clickable: `tm-clickable` with a `<div class="tm-tint"/>` first inside, and `tm-disabled`. Phase 2's components
-  generate this markup.
+- Clickable: `tm-clickable` with a `<div class="tm-tint"/>` first inside, and `tm-disabled`. Components like
+  `tm-button` generate this markup.
+- Scrolling: `tm-scroll` (vertical), `tm-scroll-x`.
+- Size class, on body: `tm-wide` or `tm-compact` (see [CORE.md](CORE.md)).
 
 ## Adding palettes and fonts
 
@@ -78,7 +84,7 @@ brand.dark.accent = {{0xff, 0x6b, 0x00, 0xff}, {0x1a, 0x0b, 0x00, 0xff}, {0xff, 
 tmui::Palettes::add(brand);
 
 tmui::Fonts::add({"inter", "Inter", "Neutral and wide", "Inter",
-    {{"/path/to/Inter-Regular.ttf", 400}, {"/path/to/Inter-SemiBold.ttf", 600}}});   // before Fonts::load
+    {{"app://fonts/Inter-Regular.ttf", 400}, {"app://fonts/Inter-SemiBold.ttf", 600}}});   // before App::create
 ```
 
 A palette the kit should ship goes in `tm-tokens.json` instead, and into Tm-UI-Kit's `TmPalettes.kt`.

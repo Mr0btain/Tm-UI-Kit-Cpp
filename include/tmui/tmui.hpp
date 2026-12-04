@@ -1,0 +1,13 @@
+#pragma once
+
+// Everything in the kit, for apps that don't mind the compile time
+
+#include "tmui/App.hpp"
+#include "tmui/Kit.hpp"
+#include "tmui/Overlay.hpp"
+#include "tmui/Resources.hpp"
+#include "tmui/Theme.hpp"
+#include "tmui/Window.hpp"
+#include "tmui/components/Button.hpp"
+#include "tmui/components/Dialog.hpp"
+#include "tmui/components/Menu.hpp"

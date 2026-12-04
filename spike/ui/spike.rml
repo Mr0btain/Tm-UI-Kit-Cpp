@@ -1,8 +1,9 @@
 <rml>
 <head>
     <title>Tm-UI-Kit-Cpp spike</title>
-    <link type="text/rcss" href="../../assets/rcss/tm-tokens.rcss"/>
-    <link type="text/rcss" href="../../assets/rcss/tm-base.rcss"/>
+    <link type="text/rcss" href="tm://rcss/tm-tokens.rcss"/>
+    <link type="text/rcss" href="tm://rcss/tm-base.rcss"/>
+    <link type="text/rcss" href="tm://rcss/tm-components.rcss"/>
     <link type="text/rcss" href="kit.rcss"/>
     <style>
         /* Layout like TmWideShell: a glass rail beside the screen, 8dp around and between */
@@ -57,12 +58,12 @@
 <div id="shell">
     <nav id="rail" class="tm-glass">
         <div class="tm-noise"/>
-        <button class="icon-only tm-clickable"><div class="tm-tint"/><svg class="icon" src="../../assets/icons/sidebar.svg"/></button>
-        <button class="icon-only tm-clickable selected"><div class="tm-tint"/><svg class="icon" src="../../assets/icons/home.svg"/></button>
-        <button class="icon-only tm-clickable"><div class="tm-tint"/><svg class="icon" src="../../assets/icons/inbox.svg"/></button>
-        <button class="icon-only tm-clickable"><div class="tm-tint"/><svg class="icon" src="../../assets/icons/bell.svg"/></button>
+        <button class="icon-only tm-clickable"><div class="tm-tint"/><svg class="icon" src="tm://icons/sidebar.svg"/></button>
+        <button class="icon-only tm-clickable selected"><div class="tm-tint"/><svg class="icon" src="tm://icons/home.svg"/></button>
+        <button class="icon-only tm-clickable"><div class="tm-tint"/><svg class="icon" src="tm://icons/inbox.svg"/></button>
+        <button class="icon-only tm-clickable"><div class="tm-tint"/><svg class="icon" src="tm://icons/bell.svg"/></button>
         <div class="spacer"/>
-        <button class="icon-only tm-clickable"><div class="tm-tint"/><svg class="icon" src="../../assets/icons/settings.svg"/></button>
+        <button class="icon-only tm-clickable"><div class="tm-tint"/><svg class="icon" src="tm://icons/settings.svg"/></button>
     </nav>
 
     <main id="screen">
@@ -120,19 +121,30 @@
 
             <div class="tm-surface card">
                 <h2 class="tm-subtitle">Buttons</h2>
-                <p class="tm-body tm-muted">Hover for the 6% tint, press for 12%, Tab for the focus ring.</p>
+                <p class="tm-body tm-muted">tm-button elements. Hover for the 6% tint, press for 12%, Tab for the focus ring (keyboard only).</p>
                 <div class="row">
-                    <button id="btn-save" class="tm-clickable"><div class="tm-tint"/><svg class="icon" src="../../assets/icons/check.svg"/><span>Save customer</span></button>
-                    <button class="secondary tm-clickable"><div class="tm-tint"/><span>Print receipt</span></button>
-                    <button class="ghost tm-clickable"><div class="tm-tint"/><span>Cancel</span></button>
-                    <button class="danger tm-clickable"><div class="tm-tint"/><svg class="icon" src="../../assets/icons/x.svg"/><span>Delete ticket</span></button>
-                    <button class="secondary tm-clickable tm-disabled"><div class="tm-tint"/><span>Disabled</span></button>
+                    <tm-button id="btn-save" icon="check" action="save">Save customer</tm-button>
+                    <tm-button variant="secondary">Print receipt</tm-button>
+                    <tm-button variant="ghost">Cancel</tm-button>
+                    <tm-button variant="danger" icon="x">Delete ticket</tm-button>
+                    <tm-button variant="secondary" disabled="disabled">Disabled</tm-button>
                 </div>
                 <div class="row">
-                    <button class="small tm-clickable"><div class="tm-tint"/><span>Small</span></button>
-                    <button class="tm-clickable"><div class="tm-tint"/><span>Medium</span></button>
-                    <button class="large tm-clickable"><div class="tm-tint"/><svg class="icon" src="../../assets/icons/check.svg"/><span>Large, for the counter</span></button>
+                    <tm-button size="small">Small</tm-button>
+                    <tm-button>Medium</tm-button>
+                    <tm-button size="large" icon="check">Large, for the counter</tm-button>
                 </div>
+            </div>
+
+            <div class="tm-surface card">
+                <h2 class="tm-subtitle">Menus and dialogs</h2>
+                <p class="tm-body tm-muted">Open with a click, a tap, or Tab then Enter. Arrows move in the menu; Escape or a press outside closes.</p>
+                <div class="row" id="overlay-row">
+                    <tm-button id="btn-menu" variant="secondary">Ticket actions</tm-button>
+                    <tm-button id="btn-confirm" variant="danger" icon="x">Delete ticket</tm-button>
+                    <tm-button id="btn-dialog" variant="secondary">Rename ticket</tm-button>
+                </div>
+                <p class="tm-caption tm-muted" id="overlay-status" style="margin-top: var(--tm-space-sm);">Nothing picked yet</p>
             </div>
 
             <div class="tm-surface card">

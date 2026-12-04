@@ -36,10 +36,15 @@ a person (see below). CI runs it on every target.
 | Hover tints a button 6% | mouse motion onto "Save customer", reads the tint's computed opacity |
 | Pressing tints it 12% | mouse button down |
 | Releasing clicks it once | mouse button up, counts click events |
-| Tab moves focus and shows the accent ring | Tab key; the next control is `:focus` with a 2dp accent border |
+| Clicking focuses without the ring | the clicked button has focus but not `:focus-visible` (Phase 2) |
+| Tab moves focus and shows the accent ring | Tab key; the next control is `:focus-visible`, the ring is drawn and doesn't change its size |
 | Clicking a text field and typing enters text | click, then a text input event |
 | IME composition shows in the field | a text editing event ("ni hao"), shown inline with an underline |
 | IME commit replaces the composition | an empty editing event plus text input ("你好") |
+| A click opens the menu under its button | Phase 2: mouse on "Ticket actions" |
+| A click on an item picks it and closes the menu | the item's callback runs |
+| Keyboard: Enter opens the confirm dialog, Tab stays inside, Escape closes | focus stays in the dialog, comes back to the button with the ring |
+| Touch: tap opens the form dialog, tap Rename confirms | finger taps |
 | Touch drag scrolls the list | finger down, 10 moves, finger up; the list scrolls over 100px |
 | Touch tap picks a palette | finger tap on "Copper" |
 | Mouse click switches to light mode and restyles the page | click "Light"; the page background is Copper's light background |
@@ -95,7 +100,6 @@ feature off, for example `-DSDL_X11_XCURSOR=OFF -DSDL_WAYLAND=OFF`.
 - [ ] IME with a real input method (Pinyin, Mozc/Anthy, Hangul) on Windows, macOS and Linux. Linux builds now have
       IBus on
 - [ ] Touch on a real touch screen
-- [x] Hover, press and focus look right (selftest screenshots). Two things for Phase 2: the 2dp focus border widens
-      the control by 2px (draw the ring without changing layout), and clicking also shows the ring (Kotlin shows it
-      for keyboard focus only)
+- [x] Hover, press and focus look right (selftest screenshots). Phase 2 fixed the two problems found: the ring is
+      drawn inside the control now, and it shows for keyboard focus only
 - [ ] Decide: DX12 or GL3 on Windows, and whether any target needs reduce transparency on by default

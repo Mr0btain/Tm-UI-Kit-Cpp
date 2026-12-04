@@ -42,7 +42,7 @@ public:
 
 /** One font file and the weight it's registered as (400 regular, 500 medium, 600 semibold, 700 bold) */
 struct FontFace {
-    /** Absolute, or relative to the fonts folder given to Fonts::load */
+    /** A file path, a resource like app://fonts/inter.ttf, or relative to the folder given to Fonts::load */
     std::string path;
     int weight = 400;
 };
@@ -74,7 +74,7 @@ public:
     static const Font& mono();
 
     /**
-     * Loads every font into RmlUi; call once after Rml::Initialise. Kit fonts are read from [fontsDir]. Also finds
+     * Loads every font into RmlUi; tmui::initialise calls it with "tm://fonts". Add app fonts before that. Finds
      * the device's own font for "System" (Barlow stands in if there isn't one) and fonts for scripts the kit's fonts
      * don't cover, like Chinese, Japanese and Korean. Returns false if a kit font couldn't be loaded
      */
@@ -114,7 +114,10 @@ public:
     /** The palette's dark colors whatever the mode, for things drawn like a terminal (TmLogTerminal) */
     const Colors& terminalColors() const { return palette().dark; }
 
-    /** Applies the theme to every document in the context. Call after loading documents and after any change */
+    /**
+     * Applies the theme to every document in the context, and to documents loaded into it later (dialogs, menus).
+     * Call again after any change
+     */
     void apply(Rml::Context* context) const;
     void apply(Rml::ElementDocument* document) const;
 

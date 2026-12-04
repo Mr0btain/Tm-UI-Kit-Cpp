@@ -88,31 +88,42 @@ body.tm-solid .tm-noise { display: none; }
 .tm-clickable { position: relative; }
 .tm-clickable:hover > .tm-tint { opacity: var(--tm-hover-alpha); }
 .tm-clickable:active > .tm-tint { opacity: var(--tm-pressed-alpha); }
-.tm-clickable.tm-disabled { opacity: var(--tm-disabled-alpha); }
+.tm-clickable.tm-disabled { opacity: var(--tm-disabled-alpha); tab-index: none; focus: none; }
 .tm-clickable.tm-disabled > .tm-tint { opacity: 0; }
 
-/* Accent ring while focused. Phase 2 limits this to keyboard focus (RmlUi has no :focus-visible) */
-.tm-clickable:focus { border-color: var(--tm-accent); border-width: 2dp; }
+/*
+ * Accent ring while focused from the keyboard (:focus-visible: Tab and arrow keys, and tmui::focus after a key
+ * press), not after a click or tap. Drawn inside the control, so layout doesn't move
+ */
+.tm-clickable { tab-index: auto; }
+.tm-clickable:focus-visible { box-shadow: var(--tm-accent) 0 0 0 2dp inset; }
 
-/* --- Scrollbars (TmScrollbar): thin, rounded, no arrows --- */
+/* Scroll containers: <div class="tm-scroll"> scrolls vertically, tm-scroll-x sideways too */
+.tm-scroll { overflow-y: auto; }
+.tm-scroll-x { overflow-x: auto; }
+
+/* --- Scrollbars (TmScrollbar): 6dp thick, pill shaped, at least 40dp long, textFaint at half alpha, textMuted on hover --- */
 scrollbarvertical { width: 10dp; margin: 4dp 2dp 4dp 0; }
 scrollbarvertical slidertrack { background-color: transparent; }
 scrollbarvertical sliderbar {
     width: 6dp;
     margin-left: 2dp;
-    min-height: 32dp;
+    min-height: 40dp;
     border-radius: 3dp;
-    background-color: var(--tm-outline);
+    background-color: var(--tm-scrollbar);
+    transition: background-color 0.2s linear-in-out;
 }
-scrollbarvertical sliderbar:hover, scrollbarvertical sliderbar:active { background-color: var(--tm-text-faint); }
+scrollbarvertical sliderbar:hover, scrollbarvertical sliderbar:active { background-color: var(--tm-text-muted); }
 scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; height: 0; }
 scrollbarhorizontal { height: 10dp; margin: 0 4dp 2dp 4dp; }
 scrollbarhorizontal slidertrack { background-color: transparent; }
 scrollbarhorizontal sliderbar {
     height: 6dp;
     margin-top: 2dp;
-    min-width: 32dp;
+    min-width: 40dp;
     border-radius: 3dp;
-    background-color: var(--tm-outline);
+    background-color: var(--tm-scrollbar);
+    transition: background-color 0.2s linear-in-out;
 }
+scrollbarhorizontal sliderbar:hover, scrollbarhorizontal sliderbar:active { background-color: var(--tm-text-muted); }
 scrollbarhorizontal sliderarrowdec, scrollbarhorizontal sliderarrowinc { width: 0; height: 0; }

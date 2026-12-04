@@ -1,3 +1,4 @@
+#include "tmui/Resources.hpp"
 #include "tmui/Theme.hpp"
 #include "tmui/theme/Tokens.hpp"
 
@@ -120,10 +121,10 @@ std::vector<std::string> fallbackFiles()
     return files;
 }
 
+// Relative face paths are inside fontsDir, which may be tm://fonts or a folder on disk
 std::string resolve(const std::string& fontsDir, const std::string& path)
 {
-    const std::filesystem::path p(path);
-    return p.is_absolute() ? path : (std::filesystem::path(fontsDir) / p).string();
+    return Resources::join(fontsDir + "/", path);
 }
 
 bool loadFace(const std::string& file, const std::string& family, int weight)

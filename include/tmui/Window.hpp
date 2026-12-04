@@ -25,7 +25,7 @@ struct WindowOptions {
 
 /**
  * One SDL window with its renderer (DX12 on Windows, OpenGL 3.3 elsewhere) and RmlUi's system interface.
- * Phase 0: a thin layer so the spike runs. Phase 2 grows it into tmui::App
+ * tmui::App uses one; apps with their own loop can use it directly
  */
 class Window {
 public:
@@ -53,10 +53,14 @@ public:
     float dpRatio() const;
 
     /**
-     * Handles pending input and window events. With [wait], sleeps until there's an event or the context has an
-     * animation due, so an idle window uses no CPU. Returns false once the window is closed
+     * Handles pending input and window events. With [wait], sleeps until there's an event, the context has an
+     * animation due, or wake() is called, so an idle window uses no CPU. [sawEvents] says whether anything arrived.
+     * Returns false once the window is closed
      */
-    bool processEvents(Rml::Context* context, bool wait);
+    bool processEvents(Rml::Context* context, bool wait, bool* sawEvents = nullptr);
+
+    /** Wakes processEvents from any thread */
+    static void wake();
 
     void beginFrame();
     /**

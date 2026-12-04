@@ -11,9 +11,9 @@
 
 #include "SelfTest.hpp"
 
-#include <tmui/Assets.hpp>
-#include <tmui/Theme.hpp>
-#include <tmui/Window.hpp>
+#include <tmui/App.hpp>
+#include <tmui/components/Dialog.hpp>
+#include <tmui/components/Menu.hpp>
 
 #include <RmlUi/Core.h>
 #include <RmlUi/Debugger.h>
@@ -179,6 +179,50 @@ void printBench(std::vector<double>& frameMs)
 
 } // namespace
 
+// Phase 2: the menu, confirm dialog and form dialog, each reporting into #overlay-status
+void addOverlayDemos(Rml::ElementDocument* document)
+{
+    Rml::Element* status = document->GetElementById("overlay-status");
+    auto say = [status](const std::string& text) { status->SetInnerRML(tmui::escapeRml(text)); };
+
+    Rml::Element* menuButton = document->GetElementById("btn-menu");
+    tmui::Button(menuButton).onClick([menuButton, say] {
+        std::vector<tmui::MenuItem> items;
+        items.push_back({.text = "Assign to bay 2", .onClick = [say] { say("Picked: Assign to bay 2"); }, .icon = "inbox"});
+        items.push_back({.text = "Mark ready", .onClick = [say] { say("Picked: Mark ready"); }, .icon = "eye",
+            .trailingText = "Ctrl+R", .selected = true});
+        items.push_back({.text = "Print (no printer)", .icon = "settings", .enabled = false});
+        items.push_back({.text = "Delete", .onClick = [say] { say("Picked: Delete"); }, .icon = "x", .destructive = true});
+        tmui::openMenu(menuButton, std::move(items), {.onDismiss = [say] { say("Menu dismissed"); }});
+    });
+
+    tmui::Button(document->GetElementById("btn-confirm")).onClick([document, say] {
+        tmui::confirm(document->GetContext(),
+            {.title = "Delete ticket 1042?", .message = "The ticket and its notes are removed. This can't be undone.",
+                .confirmText = "Delete", .destructive = true},
+            [say] { say("Deleted ticket 1042"); });
+    });
+
+    tmui::Button(document->GetElementById("btn-dialog")).onClick([document, say] {
+        tmui::Dialog dialog = tmui::Dialog::open(document->GetContext(),
+            {.title = "Rename ticket", .description = "Shown on the board and on receipts.",
+                .dismissOnOutsideClick = false, .onDismiss = [say] { say("Rename cancelled"); }});
+        dialog.content()->SetInnerRML(
+            "<label class='field'><span class='field-label tm-label'>Name</span>"
+            "<input id='rename-field' class='text' type='text' value='Brake pads and rotors'/></label>");
+        dialog.addAction("Cancel", {.variant = tmui::Variant::Secondary}, [dialog, say]() mutable {
+            dialog.close();
+            say("Rename cancelled");
+        });
+        dialog.addAction("Rename", {}, [dialog, say]() mutable {
+            Rml::Element* field = dialog.content()->GetElementById("rename-field");
+            const std::string name = field ? field->GetAttribute<Rml::String>("value", "") : "";
+            dialog.close();
+            say("Renamed to " + name);
+        });
+    });
+}
+
 int main(int argc, char** argv)
 {
     const Options options = parseArgs(argc, argv);
@@ -186,40 +230,32 @@ int main(int argc, char** argv)
     if (options.simulateTouch)
         SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
 
-    tmui::WindowOptions windowOptions;
-    windowOptions.title = "Tm-UI-Kit-Cpp spike";
-    windowOptions.vsync = !options.bench;
-    auto window = tmui::Window::create(windowOptions);
-    if (!window)
+    tmui::AppOptions appOptions;
+    appOptions.window.title = "Tm-UI-Kit-Cpp spike";
+    appOptions.window.vsync = !options.bench;
+    appOptions.theme = options.theme;
+    auto app = tmui::App::create(appOptions);
+    if (!app)
         return 1;
-
-    Rml::SetSystemInterface(window->systemInterface());
-    Rml::SetRenderInterface(window->renderInterface());
-    Rml::Initialise();
-
-    if (!tmui::Fonts::load(tmui::assetsDir() + "/fonts")) {
-        std::fprintf(stderr, "Couldn't load the fonts from %s/fonts\n", tmui::assetsDir().c_str());
-        return 1;
-    }
-
-    Rml::Context* context = Rml::CreateContext("main", {window->pixelWidth(), window->pixelHeight()});
-    context->SetDensityIndependentPixelRatio(window->dpRatio());
+    Rml::Context* context = app->context();
     Rml::Debugger::Initialise(context);
 
-    Rml::ElementDocument* document = context->LoadDocument(uiDir + "/spike.rml");
-    if (!document) {
-        std::fprintf(stderr, "Couldn't load %s/spike.rml\n", uiDir.c_str());
+    Rml::ElementDocument* document = app->loadDocument(uiDir + "/spike.rml", false);
+    if (!document)
         return 1;
-    }
     addTickets(document);
     addPickers(document);
+    addOverlayDemos(document);
+    app->onAction("save", [document](Rml::Element&) {
+        document->GetElementById("overlay-status")->SetInnerRML("Saved (through action=\"save\")");
+    });
 
     char info[160];
-    std::snprintf(info, sizeof(info), "%s renderer, %s video, %.2fx scale", window->rendererName(), SDL_GetCurrentVideoDriver(),
-        double(window->dpRatio()));
+    std::snprintf(info, sizeof(info), "%s renderer, %s video, %.2fx scale", app->window().rendererName(),
+        SDL_GetCurrentVideoDriver(), double(app->window().dpRatio()));
     document->GetElementById("renderer-info")->SetInnerRML(info);
 
-    tmui::Theme theme(options.theme);
+    tmui::Theme& theme = app->theme();
     ThemeControls controls(context, document, theme);
     document->AddEventListener(Rml::EventId::Click, &controls);
     controls.refresh();
@@ -237,10 +273,16 @@ int main(int argc, char** argv)
 
     std::unique_ptr<SelfTest> selftest;
     if (options.selftest)
-        selftest = std::make_unique<SelfTest>(window->sdlWindow(), context, document, theme, options.selftestDir);
+        selftest = std::make_unique<SelfTest>(app->window().sdlWindow(), context, document, theme, options.selftestDir);
 
     Rml::Element* scroller = document->GetElementById("scroller");
     const bool automated = !options.screenshot.empty() || options.bench || options.selftest;
+    if (!automated) {
+        app->run();
+        app.reset(); // RmlUi shuts down while the listeners above still exist
+        return 0;
+    }
+
     constexpr int screenshotFrame = 30;
     constexpr int benchWarmup = 30;
     constexpr int benchFrames = 600;
@@ -248,17 +290,15 @@ int main(int argc, char** argv)
     int exitCode = 0;
 
     for (int frame = 0;; ++frame) {
-        std::string selftestShot;
+        tmui::FrameOptions frameOptions;
+        frameOptions.wait = false;
         if (selftest) {
             if (selftest->done()) {
                 exitCode = selftest->report() == 0 ? 0 : 1;
                 break;
             }
-            selftestShot = selftest->beforeFrame();
+            frameOptions.screenshot = selftest->beforeFrame();
         }
-
-        if (!window->processEvents(context, !automated))
-            break;
 
         if (frame == 1 && options.scroll > 0)
             scroller->SetScrollTop(options.scroll * context->GetDensityIndependentPixelRatio());
@@ -270,17 +310,18 @@ int main(int argc, char** argv)
             scroller->SetScrollTop(range * (t < 0.5f ? t * 2.f : 2.f - t * 2.f));
         }
 
-        const auto start = std::chrono::steady_clock::now();
-        context->Update();
-        window->beginFrame();
-        context->Render();
-
         const bool takeScreenshot = !options.screenshot.empty() && frame == screenshotFrame;
-        const bool saved = window->endFrame(takeScreenshot ? options.screenshot : selftestShot);
+        if (takeScreenshot)
+            frameOptions.screenshot = options.screenshot;
+
+        const auto start = std::chrono::steady_clock::now();
+        const tmui::FrameResult result = app->frame(frameOptions);
         const auto end = std::chrono::steady_clock::now();
+        if (!result.running)
+            break;
 
         if (takeScreenshot) {
-            if (saved) {
+            if (result.screenshotSaved) {
                 std::printf("Saved %s\n", options.screenshot.c_str());
             } else {
                 std::fprintf(stderr, "Couldn't save a screenshot with this renderer\n");
@@ -298,6 +339,8 @@ int main(int argc, char** argv)
         }
     }
 
-    Rml::Shutdown();
+    // RmlUi shuts down while the listeners above still exist
+    selftest.reset();
+    app.reset();
     return exitCode;
 }

@@ -1,5 +1,7 @@
 #include "tmui/Window.hpp"
 
+#include "tmui/Resources.hpp"
+
 #include "RmlUi_Platform_SDL.h"
 
 #include <RmlUi/Core/Context.h>
@@ -28,11 +30,22 @@ using Renderer = RenderInterface_DX12;
 using Renderer = RenderInterface_GL3;
 #endif
 
+// RmlUi's SDL system interface, with paths joined so scheme:// resources (tm://, app://) resolve
+class SystemInterface final : public SystemInterface_SDL {
+public:
+    using SystemInterface_SDL::SystemInterface_SDL;
+
+    void JoinPath(Rml::String& translated, const Rml::String& documentPath, const Rml::String& path) override
+    {
+        translated = Resources::join(documentPath, path);
+    }
+};
+
 struct Window::Impl {
     explicit Impl(SDL_Window* window) : window(window), systemInterface(window) {}
 
     SDL_Window* window;
-    SystemInterface_SDL systemInterface;
+    SystemInterface systemInterface;
     TextInputMethodEditor_SDL textInput;
     std::unique_ptr<Renderer> renderer;
 #if defined(TMUI_RENDERER_GL3)
@@ -212,9 +225,29 @@ float Window::dpRatio() const
     return scale > 0.f ? scale : 1.f;
 }
 
-bool Window::processEvents(Rml::Context* context, bool wait)
+namespace {
+
+// An event that only wakes processEvents, from wake()
+Uint32 wakeEventType()
+{
+    static const Uint32 type = SDL_RegisterEvents(1);
+    return type;
+}
+
+} // namespace
+
+void Window::wake()
+{
+    SDL_Event event{};
+    event.type = wakeEventType();
+    SDL_PushEvent(&event);
+}
+
+bool Window::processEvents(Rml::Context* context, bool wait, bool* sawEvents)
 {
     bool running = true;
+    if (sawEvents)
+        *sawEvents = false;
 
     SDL_Event event;
     bool hasEvent;
@@ -227,6 +260,8 @@ bool Window::processEvents(Rml::Context* context, bool wait)
     }
 
     while (hasEvent) {
+        if (sawEvents)
+            *sawEvents = true;
         switch (event.type) {
         case SDL_EVENT_QUIT:
             running = false;

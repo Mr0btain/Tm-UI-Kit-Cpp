@@ -139,16 +139,26 @@ collide with an app's own.
 
 ### Phase 2: Core framework (2–3 weeks)
 
+Status: **done** on Linux arm64 (unit tests plus the spike's self-test, on the GPU and on Mesa's software renderer).
+CI runs both on every target once there's a remote. How to use it: [CORE.md](CORE.md).
+
 - `tmui::App` / `tmui::Window`: setup, render loop that only redraws on changes, DPI scaling, window size class
-  (wide vs compact, used by the app shell).
-- Embedded resources and the `tm://` file interface.
-- Custom element registration and the C++ wrapper pattern, with callbacks (`onClick`, `onChange`, ...).
+  (wide vs compact, used by the app shell). Done: idle CPU is near zero; `post()` hands work to the UI thread.
+- Embedded resources and the `tm://` file interface. Done: `tmui_embed_resources` builds files into any target
+  with CMake alone; apps mount theirs under their own scheme; `TMUI_ASSETS_DIR` reads `tm://` from disk while
+  editing.
+- Custom element registration and the C++ wrapper pattern, with callbacks (`onClick`, `onChange`, ...). Done with
+  `tm-button`; `action="name"` in markup runs handlers registered with `onAction`.
 - Interaction shared by everything clickable: hover and press tint, disabled alpha (0.4), and a focus ring that only
-  shows for keyboard focus (RmlUi has `:focus` but not `:focus-visible`, so the kit tracks the input type itself).
-  Tab order.
+  shows for keyboard focus. RmlUi 6.3 has `:focus-visible` for Tab and arrow keys; the kit clears it on pointer
+  presses and adds `tmui::focus()` for focus from code. Tab order is document order, disabled controls skipped.
 - Overlay layer: popups anchored to an element (menus, dropdowns), modal dialogs with scrim, closing on outside
-  click and Escape, focus kept inside the dialog.
-- Styled scrollbars (`TmScrollbar`), scroll containers.
+  click and Escape, focus kept inside the dialog. Done: each overlay is a modal RmlUi document; `openMenu`,
+  `Dialog`, `confirm`.
+- Styled scrollbars (`TmScrollbar`), scroll containers. Done: `tm-scroll`, `tm-scroll-x`.
+
+Left for Phase 3: menus that leave focus in a text field (search suggestions), and open/close animations (RmlUi's
+opacity layer hides the glass blur while fading).
 
 **Done when** a test screen has a focusable button row, a menu that opens and closes correctly, and a modal dialog,
 all working with mouse, keyboard and touch.
@@ -240,11 +250,11 @@ These make the kit usable by projects other than the two current apps:
 | Blur too slow on low-end or arm64 machines | Measured in Phase 0. Smaller blur radius, blur at lower resolution, or reduce transparency on by default there |
 | Windows arm64 GPU drivers | DX12 renderer on Windows; CI on a real arm64 runner |
 | OpenGL deprecated on macOS | Works today. If Apple removes it, switch macOS to RmlUi's Vulkan renderer through MoltenVK |
-| No `:focus-visible` in RmlUi | The kit tracks whether focus came from the keyboard (Phase 2) |
+| No `:focus-visible` in RmlUi | Not a problem: RmlUi 6.3 has it for keyboard navigation; the kit handles pointer presses and focus from code (Phase 2) |
 | Text selection only in inputs | Custom element for `TmLogTerminal` (Phase 3d) |
 | Touch scrolling behavior | Checked in the Phase 0 spike |
 | No screen reader support | Accepted for now. Apps that need it should use something else |
-| Large blur radius leaves a sharp ghost (RmlUi 6.3) | 12dp for now; fix in our renderer copy or upstream (Phase 2) |
+| Large blur radius leaves a sharp ghost (RmlUi 6.3) | 12dp for now; fix in our renderer copy or upstream (still open) |
 | RmlUi upstream changes | Pin to a tag, update on purpose, visual tests catch changes |
 
 ## Open questions

@@ -1,6 +1,8 @@
 #include "tmui/Theme.hpp"
 #include "tmui/theme/Tokens.hpp"
 
+#include "../core/KitState.hpp"
+
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/ElementDocument.h>
 
@@ -87,6 +89,8 @@ std::vector<std::pair<std::string, std::string>> Theme::variables() const
     tone("danger", c.danger);
     tone("neutral", c.neutral);
     color("--tm-scrim", c.scrim);
+    // TmScrollbar: textFaint at half alpha while idle
+    color("--tm-scrollbar", {c.textFaint.r, c.textFaint.g, c.textFaint.b, 128});
     vars.emplace_back("--tm-font-text", font().family);
     return vars;
 }
@@ -114,6 +118,8 @@ void Theme::apply(Rml::Context* context) const
 {
     if (!context)
         return;
+    // Remembered, so documents opened later (dialogs, menus) get the same theme
+    detail::stateOf(context).theme = *this;
     for (int i = 0; i < context->GetNumDocuments(); ++i)
         apply(context->GetDocument(i));
 }

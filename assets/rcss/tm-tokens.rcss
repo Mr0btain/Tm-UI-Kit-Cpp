@@ -33,6 +33,7 @@ body {
     --tm-on-neutral: #161a20ff;
     --tm-neutral-soft: #8a94a629;
     --tm-scrim: #00000099;
+    --tm-scrollbar: #5f687380;
 
     --tm-font-text: Barlow;
     --tm-font-mono: JetBrains Mono;

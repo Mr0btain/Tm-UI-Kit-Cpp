@@ -1,0 +1,127 @@
+/*
+ * The kit's components. Link after tm-tokens.rcss and tm-base.rcss. Every value is a token variable or matches the
+ * Kotlin kit's component code
+ */
+
+/* --- TmButton: <tm-button variant="primary|secondary|ghost|danger" size="small|medium|large" icon="..."> --- */
+tm-button {
+    display: inline-block;
+    position: relative;
+    box-sizing: border-box;
+    height: var(--tm-control-medium-height);
+    /* One line, centered: the line fills the button inside its 1dp border */
+    line-height: 38dp;
+    padding: 0 var(--tm-control-medium-padding);
+    border: 1dp transparent;
+    border-radius: var(--tm-radius-control);
+    font-size: 14dp;
+    font-weight: 500;
+    white-space: nowrap;
+    text-align: center;
+    tab-index: auto;
+    focus: auto;
+    cursor: pointer;
+    background-color: var(--tm-accent);
+    color: var(--tm-on-accent);
+}
+tm-button[size=small] { height: var(--tm-control-small-height); line-height: 30dp; padding: 0 var(--tm-control-small-padding); }
+tm-button[size=large] {
+    height: var(--tm-control-large-height);
+    line-height: 50dp;
+    padding: 0 var(--tm-control-large-padding);
+    font-size: 16dp;
+    font-weight: 600;
+}
+tm-button > .tm-tint { background-color: var(--tm-on-accent); }
+tm-button .tm-icon {
+    display: inline-block;
+    vertical-align: middle;
+    width: var(--tm-control-medium-icon);
+    height: var(--tm-control-medium-icon);
+    margin-right: var(--tm-space-sm);
+    image-color: var(--tm-on-accent);
+}
+tm-button[size=small] .tm-icon { width: var(--tm-control-small-icon); height: var(--tm-control-small-icon); }
+tm-button[size=large] .tm-icon { width: var(--tm-control-large-icon); height: var(--tm-control-large-icon); }
+
+tm-button[variant=secondary] { background-color: var(--tm-surface-raised); color: var(--tm-text); border-color: var(--tm-outline); }
+tm-button[variant=ghost] { background-color: transparent; color: var(--tm-text); }
+tm-button[variant=danger] { background-color: var(--tm-danger); color: var(--tm-on-danger); }
+tm-button[variant=secondary] > .tm-tint, tm-button[variant=ghost] > .tm-tint { background-color: var(--tm-text); }
+tm-button[variant=danger] > .tm-tint { background-color: var(--tm-on-danger); }
+tm-button[variant=secondary] .tm-icon, tm-button[variant=ghost] .tm-icon { image-color: var(--tm-text); }
+tm-button[variant=danger] .tm-icon { image-color: var(--tm-on-danger); }
+
+tm-button[disabled] { opacity: var(--tm-disabled-alpha); tab-index: none; focus: none; pointer-events: none; cursor: default; }
+
+/* A row of buttons, like TmButtonRow: end aligned, small gap */
+.tm-button-row { display: flex; flex-direction: row; justify-content: flex-end; gap: var(--tm-space-sm); }
+
+/* --- Overlays (tmui::Overlay): each is a document covering the window --- */
+body.tm-overlay {
+    background-color: transparent;
+    decorator: none;
+}
+body.tm-overlay.tm-scrim { background-color: var(--tm-scrim); }
+
+/* --- TmMenu --- */
+.tm-menu {
+    position: absolute;
+    padding: var(--tm-space-xs);
+    border-radius: var(--tm-radius-panel);
+    overflow-y: auto;
+    box-shadow: #00000040 0 6dp 12dp;
+}
+.tm-menu-item {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--tm-space-sm);
+    min-height: 36dp;
+    padding: 0 var(--tm-space-md);
+    border-radius: var(--tm-radius-chip);
+    color: var(--tm-text);
+    tab-index: auto;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.tm-menu-item > .tm-tint { border-radius: var(--tm-radius-chip); }
+.tm-menu-item .tm-icon { width: 16dp; height: 16dp; flex-shrink: 0; image-color: var(--tm-text); }
+.tm-menu-text { flex: 1 1 auto; }
+.tm-menu-trailing { margin-left: var(--tm-space-md); font-size: 12dp; line-height: 16dp; color: var(--tm-text-muted); }
+.tm-menu-item.tm-selected { color: var(--tm-accent); }
+.tm-menu-item.tm-selected .tm-icon { image-color: var(--tm-accent); }
+.tm-menu-item.tm-destructive { color: var(--tm-danger); }
+.tm-menu-item.tm-destructive .tm-icon { image-color: var(--tm-danger); }
+.tm-menu-item.tm-disabled { tab-index: none; cursor: default; }
+
+/* --- TmDialog --- */
+body.tm-dialog-layer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.tm-dialog {
+    min-width: 280dp;
+    max-height: 90%;
+    margin: var(--tm-space-xl);
+    border-radius: var(--tm-radius-sheet);
+    box-shadow: #00000066 0 12dp 24dp;
+}
+.tm-dialog > .tm-noise { border-radius: var(--tm-radius-sheet); }
+.tm-dialog-scroll {
+    max-height: 100%;
+    overflow-y: auto;
+    padding: var(--tm-space-xl);
+}
+.tm-dialog-header > p + p { margin-top: var(--tm-space-xs); }
+.tm-dialog-content { margin-top: var(--tm-space-lg); }
+.tm-dialog-content:empty { margin-top: 0; }
+.tm-dialog-actions {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-end;
+    gap: var(--tm-space-sm);
+    margin-top: var(--tm-space-lg);
+}
+.tm-dialog-actions:empty { margin-top: 0; }

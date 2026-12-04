@@ -11,8 +11,11 @@
 
 namespace {
 
+// A missing element (a step before it failed) gives a point off the window, so the check fails instead of crashing
 Rml::Vector2f centerOf(Rml::Element* element)
 {
+    if (!element)
+        return {-100.f, -100.f};
     return element->GetAbsoluteOffset(Rml::BoxArea::Border) + element->GetBox().GetSize(Rml::BoxArea::Border) * 0.5f;
 }
 
@@ -170,6 +173,14 @@ void SelfTest::addSteps()
     steps_.push_back({"releasing clicks it once", [=, this] { mouseButton(false); }, 0.2,
         [this] { return clicks_->count == 1 ? std::string() : fail("%g clicks, expected 1", clicks_->count); }, ""});
 
+    steps_.push_back({"clicking focuses without the ring", [] {}, 0.0,
+        [=, this] {
+            if (context_->GetFocusElement() != save())
+                return std::string("the clicked button isn't focused");
+            return save()->IsPseudoClassSet("focus-visible") ? std::string("the ring shows after a click") : std::string();
+        },
+        ""});
+
     steps_.push_back({"Tab moves focus and shows the accent ring",
         [=, this] {
             key(SDLK_TAB);
@@ -179,15 +190,17 @@ void SelfTest::addSteps()
             Rml::Element* focused = context_->GetFocusElement();
             if (!focused || focused == save() || focused == document_)
                 return std::string("focus didn't move to the next control");
-            if (!focused->IsPseudoClassSet("focus"))
-                return std::string("the focused control isn't :focus");
-            const Rml::Colourb ring = focused->GetComputedValues().border_top_color();
-            const tmui::Color accent = theme_.colors().accent.color;
-            if (ring != Rml::Colourb(accent.r, accent.g, accent.b, accent.a))
-                return std::string("the focus ring isn't the accent color");
-            const float width = focused->GetBox().GetEdge(Rml::BoxArea::Border, Rml::BoxEdge::Top);
-            const float expected = 2.f * context_->GetDensityIndependentPixelRatio();
-            return near(width, expected) ? std::string() : fail("the focus ring is %.1f px, expected %.1f", width, expected);
+            if (!focused->IsPseudoClassSet("focus-visible"))
+                return std::string("the focused control has no :focus-visible");
+            const Rml::Property* shadow = focused->GetProperty("box-shadow");
+            if (!shadow || shadow->ToString().find("inset") == std::string::npos)
+                return std::string("the focus ring isn't drawn");
+            const float width = focused->GetBox().GetSize(Rml::BoxArea::Border).x;
+            focused->SetPseudoClass("focus-visible", false);
+            focused->GetOwnerDocument()->UpdateDocument();
+            const float without = focused->GetBox().GetSize(Rml::BoxArea::Border).x;
+            focused->SetPseudoClass("focus-visible", true);
+            return width == without ? std::string() : fail("the ring changes the width from %.0f to %.0f px", without, width);
         },
         "focus.png"});
 
@@ -225,6 +238,129 @@ void SelfTest::addSteps()
             return inputValue() == "Tm \xe4\xbd\xa0\xe5\xa5\xbd" ? std::string() : "the field has '" + inputValue() + "'";
         },
         "ime-committed.png"});
+
+    auto status = [byId] { return byId("overlay-status")->GetInnerRML(); };
+    // The open overlay on top, or the spike's document when there's none
+    auto top = [this] {
+        for (int i = context_->GetNumDocuments() - 1; i >= 0; --i) {
+            Rml::ElementDocument* d = context_->GetDocument(i);
+            if (d->IsClassSet("tm-overlay") && d->IsVisible())
+                return d;
+        }
+        return document_;
+    };
+
+    steps_.push_back({"a click opens the menu under its button",
+        [=, this] {
+            byId("btn-menu")->ScrollIntoView(false);
+        },
+        0.2, [] { return std::string(); }, ""});
+
+    steps_.push_back({"a click opens the menu under its button",
+        [=, this] {
+            mouseMove(byId("btn-menu"));
+            mouseButton(true);
+            mouseButton(false);
+        },
+        0.3,
+        [=, this] {
+            Rml::ElementDocument* menu = top();
+            if (!menu->IsClassSet("tm-menu-layer"))
+                return std::string("no menu opened");
+            Rml::Element* panel = menu->QuerySelector(".tm-menu");
+            if (!panel)
+                return std::string("the menu has no panel");
+            const float panelTop = panel->GetAbsoluteOffset(Rml::BoxArea::Border).y;
+            Rml::Element* anchor = byId("btn-menu");
+            const float anchorBottom = anchor->GetAbsoluteOffset(Rml::BoxArea::Border).y + anchor->GetBox().GetSize(Rml::BoxArea::Border).y;
+            const float anchorTop = anchor->GetAbsoluteOffset(Rml::BoxArea::Border).y;
+            return panelTop >= anchorBottom || panelTop < anchorTop ? std::string() : std::string("the menu covers its button");
+        },
+        "menu-open.png"});
+
+    steps_.push_back({"a click on an item picks it and closes the menu",
+        [=, this] {
+            mouseMove(top()->GetElementById("tm-menu-item-0"));
+            mouseButton(true);
+            mouseButton(false);
+        },
+        0.3,
+        [=, this] {
+            if (top()->IsClassSet("tm-menu-layer"))
+                return std::string("the menu is still open");
+            return status() == "Picked: Assign to bay 2" ? std::string() : "the status says '" + status() + "'";
+        },
+        ""});
+
+    steps_.push_back({"keyboard: Enter opens the confirm dialog, Tab stays inside, Escape closes",
+        [=, this] {
+            byId("btn-confirm")->Focus(true);
+            key(SDLK_RETURN);
+        },
+        0.3,
+        [=, this] {
+            Rml::ElementDocument* dialog = top();
+            if (!dialog->IsClassSet("tm-dialog-layer"))
+                return std::string("no dialog opened");
+            return std::string();
+        },
+        "dialog-open.png"});
+
+    steps_.push_back({"keyboard: Enter opens the confirm dialog, Tab stays inside, Escape closes",
+        [=, this] {
+            key(SDLK_TAB);
+            key(SDLK_TAB);
+            key(SDLK_TAB);
+        },
+        0.3,
+        [=, this] {
+            Rml::Element* focused = context_->GetFocusElement();
+            if (!focused || focused->GetOwnerDocument() != top())
+                return std::string("focus left the dialog");
+            return focused->IsPseudoClassSet("focus-visible") ? std::string() : std::string("no focus ring in the dialog");
+        },
+        "dialog-focus.png"});
+
+    steps_.push_back({"keyboard: Enter opens the confirm dialog, Tab stays inside, Escape closes",
+        [=, this] { key(SDLK_ESCAPE); },
+        0.3,
+        [=, this] {
+            if (top()->IsClassSet("tm-dialog-layer"))
+                return std::string("Escape didn't close it");
+            Rml::Element* focused = context_->GetFocusElement();
+            if (focused != byId("btn-confirm"))
+                return std::string("focus didn't go back to the button");
+            return focused->IsPseudoClassSet("focus-visible") ? std::string() : std::string("the ring didn't come back");
+        },
+        ""});
+
+    steps_.push_back({"touch: tap opens the form dialog, tap Rename confirms",
+        [=, this] {
+            const Rml::Vector2f at = centerOf(byId("btn-dialog"));
+            finger(SDL_EVENT_FINGER_DOWN, at.x, at.y);
+            finger(SDL_EVENT_FINGER_UP, at.x, at.y);
+        },
+        0.3,
+        [=, this] {
+            return top()->IsClassSet("tm-dialog-layer") ? std::string() : std::string("no dialog opened");
+        },
+        "dialog-form.png"});
+
+    steps_.push_back({"touch: tap opens the form dialog, tap Rename confirms",
+        [=, this] {
+            Rml::Element* actions = top()->QuerySelector(".tm-dialog-actions");
+            Rml::Element* rename = actions ? actions->GetChild(1) : nullptr;
+            const Rml::Vector2f at = centerOf(rename);
+            finger(SDL_EVENT_FINGER_DOWN, at.x, at.y);
+            finger(SDL_EVENT_FINGER_UP, at.x, at.y);
+        },
+        0.3,
+        [=, this] {
+            if (top()->IsClassSet("tm-dialog-layer"))
+                return std::string("the dialog is still open");
+            return status() == "Renamed to Brake pads and rotors" ? std::string() : "the status says '" + status() + "'";
+        },
+        ""});
 
     steps_.push_back({"touch drag scrolls the list",
         [=, this] {
