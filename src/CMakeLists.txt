@@ -11,8 +11,10 @@ add_library(tmui STATIC
     components/Dialog.cpp
     components/Elements.cpp
     components/Feedback.cpp
+    components/Inputs.cpp
     components/KitElement.cpp
     components/Menu.cpp
+    components/Selection.cpp
     components/Surface.cpp
     theme/Fonts.cpp
     theme/Theme.cpp

@@ -1,8 +1,10 @@
 #pragma once
 
 #include "tmui/Overlay.hpp"
+#include "tmui/components/Component.hpp"
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -19,6 +21,8 @@ struct MenuItem {
     std::function<void()> onClick;
     /** A kit icon name or SVG path, shown before the text */
     std::string icon;
+    /** A colored dot before the text instead, like a status (TmDot) */
+    std::optional<ToneName> dot;
     /** Muted text at the end, like a shortcut */
     std::string trailingText;
     /** The current choice: accent color and a check */
@@ -35,6 +39,8 @@ struct MenuOptions {
     float minWidth = 160.f;
     /** After the menu closed without a choice (outside press, Escape, resize) */
     std::function<void()> onDismiss;
+    /** After the menu closed, whatever the reason */
+    std::function<void()> onClose;
 };
 
 /**

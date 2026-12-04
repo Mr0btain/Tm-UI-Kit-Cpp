@@ -53,8 +53,10 @@ public:
         case Rml::EventId::Mousedown: // touch arrives as mousedown too
             state.keyboardInput = false;
             // RmlUi focuses before it sends mousedown, so the element just focused may still have the ring
-            if (Rml::Element* focused = context->GetFocusElement())
+            if (Rml::Element* focused = context->GetFocusElement()) {
                 focused->SetPseudoClass("focus-visible", false);
+                focusControl(focused);
+            }
             break;
         case Rml::EventId::Click:
             runAction(state, target);
@@ -68,6 +70,25 @@ public:
     void OnDetach(Rml::Element*) override {}
 
 private:
+    /**
+     * RmlUi focuses the exact element pressed, like a switch's thumb or a label's text. Move focus to the control
+     * around it (the nearest element Tab can reach), so Enter and Space work on it next
+     */
+    static void focusControl(Rml::Element* focused)
+    {
+        const Rml::String& tag = focused->GetTagName();
+        if (tag == "input" || tag == "textarea" || tag == "select" ||
+            focused->GetComputedValues().tab_index() == Rml::Style::TabIndex::Auto)
+            return;
+        for (Rml::Element* e = focused->GetParentNode(); e && e != focused->GetOwnerDocument(); e = e->GetParentNode()) {
+            if (e->GetComputedValues().tab_index() == Rml::Style::TabIndex::Auto) {
+                e->Focus(false);
+                e->SetPseudoClass("focus-visible", false);
+                return;
+            }
+        }
+    }
+
     static void runAction(ContextState& state, Rml::Element* target)
     {
         for (Rml::Element* element = target; element; element = element->GetParentNode()) {

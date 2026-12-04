@@ -54,6 +54,8 @@ void setFlag(Rml::Element* element, const char* name, bool on)
         element->RemoveAttribute(name);
 }
 
+RMLUI_RTTI_Define(KitElement)
+
 KitElement::KitElement(const Rml::String& tag) : Rml::Element(tag) {}
 
 Rml::Element* KitElement::firstOwnChild() const
@@ -81,6 +83,10 @@ void KitElement::rebuild()
     build();
     building_ = false;
     dirty_ = false;
+    built_ = true;
+    syncing_ = true;
+    sync();
+    syncing_ = false;
 }
 
 void KitElement::OnUpdate()
@@ -101,6 +107,17 @@ void KitElement::OnAttributeChange(const Rml::ElementAttributes& changed)
             dirty_ = true;
             return;
         }
+    }
+    if (!built_ || dirty_ || syncing_)
+        return;
+    bool relevant = false;
+    for (const auto& [name, value] : changed)
+        if (name != "class" && name != "style" && name != "id")
+            relevant = true;
+    if (relevant) {
+        syncing_ = true;
+        sync();
+        syncing_ = false;
     }
 }
 

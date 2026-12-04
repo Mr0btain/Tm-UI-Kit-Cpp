@@ -99,7 +99,8 @@ show it. Clicking or tapping focuses a control without it, and pressing the focu
 code, use `tmui::focus(element)`: it shows the ring only if the user was last on the keyboard. The ring is drawn
 inside the control, so focusing doesn't move anything.
 
-Tab follows document order through everything focusable.
+Tab follows document order through everything focusable. Pressing part of a control (a switch's thumb, a
+checkbox's label) focuses the control itself, so Enter and Space work on it next.
 
 ## Menus and dialogs
 

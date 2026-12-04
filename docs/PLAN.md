@@ -173,7 +173,7 @@ Ported in batches, each with gallery entries as it lands. The Kotlin file is the
 ghost, danger; small/medium/large; loading spinner), `TmIconButton`, `TmButtonRow`, `TmBadge`, `TmDot`, `TmNotice`,
 `TmEmptyState`, `TmLoading`.
 
-**3b. Inputs, search, selection (1–1.5 weeks)**
+**3b. Inputs, search, selection (1–1.5 weeks)**: done, except `TmSwitchRow`, which moves to 3c with `TmListRow`.
 `TmFieldFrame`, `TmTextField`, `TmPasswordField` (with the password strength logic and its tests), `TmFieldPair`,
 `TmSearchField`, `highlightMatch` (with its tests), `TmDropdown`, `TmMenu`, `TmSegmented`, `TmFilterChip`,
 `TmSwitch`, `TmCheckbox`, `TmRadio`.

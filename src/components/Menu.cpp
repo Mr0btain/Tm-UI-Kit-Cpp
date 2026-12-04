@@ -23,7 +23,9 @@ std::string itemRml(const MenuItem& item, size_t index)
         classes += " tm-disabled";
 
     std::string rml = "<div class=\"" + classes + "\" id=\"tm-menu-item-" + std::to_string(index) + "\"><div class=\"tm-tint\"/>";
-    if (!item.icon.empty())
+    if (item.dot)
+        rml += std::string("<tm-dot tone=\"") + toString(*item.dot) + "\"/>";
+    else if (!item.icon.empty())
         rml += "<svg class=\"tm-icon\" src=\"" + escapeRml(detail::iconSource(item.icon)) + "\"/>";
     rml += "<span class=\"tm-menu-text\">" + escapeRml(item.text) + "</span>";
     if (!item.trailingText.empty())
@@ -89,6 +91,7 @@ Overlay openMenu(Rml::Element* anchor, std::vector<MenuItem> items, MenuOptions 
     overlayOptions.outside = OutsideDismiss::Press;
     overlayOptions.closeOnResize = true;
     overlayOptions.onDismiss = std::move(options.onDismiss);
+    overlayOptions.onClose = std::move(options.onClose);
     Overlay overlay = Overlay::open(context, rml, std::move(overlayOptions));
     Rml::Element* panel = overlay.panel();
     if (!panel)

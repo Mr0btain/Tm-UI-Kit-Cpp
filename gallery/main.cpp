@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <functional>
 #include <vector>
 
 TMUI_DECLARE_RESOURCES(gallery)
@@ -63,66 +64,68 @@ Options parseArgs(int argc, char** argv)
     return options;
 }
 
-/** The header's pickers. Small buttons for now; TmSegmented replaces them when it lands (Phase 3b) */
+/** The header's pickers: TmSegmented for the palette, font and mode, a switch for reduce transparency */
 class Pickers {
 public:
     Pickers(tmui::App& app, Rml::ElementDocument* document) : app_(app), document_(document) {}
 
     void build()
     {
-        Rml::Element* palettes = document_->GetElementById("palette-picker");
+        std::vector<tmui::Option> palettes;
         for (const tmui::Palette& palette : tmui::Palettes::all())
-            add(palettes, palette.name, [this, id = palette.id] { app_.theme().setPalette(id); }, [this, id = palette.id] {
-                return app_.theme().palette().id == id;
-            });
+            palettes.push_back({palette.id, palette.name});
+        tmui::Segmented(document_->GetElementById("palette-picker"))
+            .setOptions(palettes)
+            .setValue(app_.theme().palette().id)
+            .onSelect([this](const std::string& id) { change([&] { app_.theme().setPalette(id); }); });
 
-        Rml::Element* fonts = document_->GetElementById("font-picker");
+        std::vector<tmui::Option> fonts;
         for (const tmui::Font& font : tmui::Fonts::all())
-            add(fonts, font.name, [this, id = font.id] { app_.theme().setFont(id); }, [this, id = font.id] {
-                return app_.theme().font().id == id;
-            });
+            fonts.push_back({font.id, font.name});
+        tmui::Segmented(document_->GetElementById("font-picker"))
+            .setOptions(fonts)
+            .setValue(app_.theme().font().id)
+            .onSelect([this](const std::string& id) { change([&] { app_.theme().setFont(id); }); });
 
-        Rml::Element* modes = document_->GetElementById("mode-picker");
-        for (const bool dark : {true, false})
-            add(modes, dark ? "Dark" : "Light", [this, dark] { app_.theme().setDark(dark); }, [this, dark] {
-                return app_.theme().settings().dark == dark;
-            });
+        tmui::Segmented(document_->GetElementById("mode-picker"))
+            .setOptions({{"dark", "Dark"}, {"light", "Light"}})
+            .setValue(app_.theme().settings().dark ? "dark" : "light")
+            .onSelect([this](const std::string& mode) { change([&] { app_.theme().setDark(mode == "dark"); }); });
 
-        Rml::Element* glass = document_->GetElementById("glass-picker");
-        for (const bool reduce : {false, true})
-            add(glass, reduce ? "On" : "Off", [this, reduce] { app_.theme().setReduceTransparency(reduce); }, [this, reduce] {
-                return app_.theme().settings().reduceTransparency == reduce;
-            });
-        refresh();
+        tmui::Switch(document_->GetElementById("glass-switch"))
+            .setChecked(app_.theme().settings().reduceTransparency)
+            .onChange([this](bool reduce) { change([&] { app_.theme().setReduceTransparency(reduce); }); });
     }
 
 private:
-    struct Choice {
-        tmui::Button button;
-        std::function<bool()> picked;
-    };
-
-    void add(Rml::Element* row, const std::string& label, std::function<void()> pick, std::function<bool()> picked)
+    void change(const std::function<void()>& apply)
     {
-        tmui::Button button(row, label, {.variant = tmui::Variant::Ghost, .size = tmui::Size::Small});
-        button.onClick([this, pick = std::move(pick)] {
-            pick();
-            app_.applyTheme();
-            refresh();
-        });
-        choices_.push_back({button, std::move(picked)});
-    }
-
-    void refresh()
-    {
-        for (Choice& choice : choices_)
-            choice.button.setVariant(choice.picked() ? tmui::Variant::Secondary : tmui::Variant::Ghost);
+        apply();
+        app_.applyTheme();
     }
 
     tmui::App& app_;
     Rml::ElementDocument* document_;
-    std::vector<Choice> choices_;
 };
+
+/** The search section: results under the field with the typed text in bold (highlightMatch) */
+void buildSearchDemo(Rml::ElementDocument* document)
+{
+    static const char* const names[] = {"Dana Whitfield", "Danny Ortiz", "Jordan Lee", "Adanna Obi", "Sam Danvers"};
+    Rml::Element* results = document->GetElementById("search-results");
+    auto show = [results](const std::string& query) {
+        std::string rml;
+        for (const char* name : names)
+            if (query.empty() || !tmui::findMatches(name, query).empty())
+                rml += "<p class=\"tm-body\">" + tmui::highlightMatch(name, query) + "</p>";
+        results->SetInnerRML(rml.empty() ? "<p class=\"tm-body tm-muted\">No matches</p>" : rml);
+    };
+    show("");
+    tmui::SearchField(document->GetElementById("search-field")).onChange(show);
+    tmui::SearchField(document->GetElementById("search-field")).onSubmit([](const std::string& query) {
+        std::printf("Search: %s\n", query.c_str());
+    });
+}
 
 /** Puts the sections into one column, or two on wide windows, keeping their order (KitGallery's layout) */
 class Columns {
@@ -201,6 +204,7 @@ int main(int argc, char** argv)
     Columns columns(document);
     Pickers pickers(*app, document);
     pickers.build();
+    buildSearchDemo(document);
     app->onAction("gallery:add", [](Rml::Element&) { std::printf("Add one\n"); });
     document->Show();
 

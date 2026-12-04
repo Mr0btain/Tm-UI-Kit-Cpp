@@ -3,6 +3,7 @@
 // Base for the kit's custom elements, and helpers for building element trees from C++. Internal
 
 #include <RmlUi/Core/Element.h>
+#include <RmlUi/Core/Traits.h>
 
 #include <span>
 #include <string>
@@ -35,6 +36,8 @@ void setFlag(Rml::Element* element, const char* name, bool on);
  */
 class KitElement : public Rml::Element {
 public:
+    RMLUI_RTTI_DeclareWithParent(KitElement, Rml::Element)
+
     explicit KitElement(const Rml::String& tag);
 
 protected:
@@ -43,6 +46,15 @@ protected:
     virtual Names watched() const = 0;
     /** Adds the generated children, with generated() */
     virtual void build() = 0;
+    /**
+     * Brings what build() made up to date with the other attributes, without building it again (so an input inside
+     * keeps its text and focus). Runs after each build and when any attribute but class, style or id changes
+     */
+    virtual void sync() {}
+    bool isBuilt() const { return built_; }
+    bool isBuilding() const { return building_; }
+    /** Builds again on the next update, like a watched attribute changing (for changes in the element's own children) */
+    void requestRebuild() { dirty_ = true; }
 
     /** Creates a generated child; [atEnd] puts it after the element's own children (marked tm-gen-end) */
     Rml::Element* generated(const char* tag, std::string_view classes, bool atEnd = false);
@@ -56,7 +68,9 @@ protected:
 
 private:
     bool building_ = false;
+    bool syncing_ = false;
     bool dirty_ = true;
+    bool built_ = false;
 };
 
 } // namespace tmui::detail

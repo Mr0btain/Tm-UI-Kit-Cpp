@@ -81,8 +81,89 @@ upload.setProgress(0.5f);
   it is muted.
 - The empty state's `action` runs only from its button, not from clicks elsewhere in it.
 
+## Fields (TmTextField.kt, TmFieldFrame.kt, TmPasswordField.kt, TmFieldPair.kt)
+
+```html
+<tm-field label="Email" icon="mail" supporting="Receipts go here" value="dana@example.com"/>
+<tm-field label="Phone" value="555 01" error="Phone numbers need 10 digits"/>
+<tm-field label="Price" prefix="$" placeholder="0.00"/>
+<tm-field label="Notes" lines="3"/>
+<tm-field type="password" label="Password" show-strength="true"/>
+<div class="tm-field-pair"><tm-field label="First name"/><tm-field label="Last name"/></div>
+```
+
+```cpp
+tmui::TextField name(form, {.label = "Name", .placeholder = "First and last name"});
+name.onChange([&](const std::string& text) { draft.name = text; });
+name.onSubmit([&](const std::string&) { save(); });   // Enter
+name.setError("Needs a name");
+
+tmui::PasswordField(form, {.showStrength = true}).onStrengthChange([&](bool strong) { canSave = strong; });
+```
+
+- The label sits above a sunken well, and help or an error sits below. An error turns the label, border and message
+  red. The accent border shows while the field has focus.
+- `value` follows what's typed. Typing sends RmlUi's `change` event from the field (`value` parameter, and
+  `linebreak` when Enter is pressed), so `tmui::listen(field, Rml::EventId::Change, ...)` works too.
+- `size`: `small`, `medium`, `large` (16dp text). `disabled`, `readonly`.
+- Password fields have an eye button to show what's typed. `show-strength` adds TmPasswordField's meter; strong means
+  8 or more characters with upper and lower case, a number and a symbol (`tmui::passwordStrength`).
+
+## Search (TmSearchField.kt, HighlightMatch.kt)
+
+```html
+<tm-field type="search" placeholder="Search"/>
+<tm-field type="search" value="busy" loading="true"/>
+```
+
+```cpp
+tmui::SearchField search(toolbar, {});
+search.onChange([&](const std::string& query) { filter(query); });
+results->SetInnerRML(tmui::highlightMatch("Dana Whitfield", query));  // matches in <span class="tm-match">, bold
+```
+
+A search icon at the start; a clear button when there's text, or a spinner while `loading`. `tmui::searchDebounce`
+(350 ms) is how long typing should pause before a search runs. `tmui::findMatches` gives the match ranges.
+highlightMatch only ignores case for ASCII letters.
+
+## Choosing (TmDropdown.kt, TmChoices.kt, TmToggles.kt)
+
+```html
+<tm-dropdown label="State" placeholder="Choose one" value="open">
+    <tm-option value="open" tone="accent">Open</tm-option>
+    <tm-option value="done" tone="success">Done</tm-option>
+</tm-dropdown>
+<tm-segmented label="Mode" value="dark"><tm-option value="dark">Dark</tm-option><tm-option value="light">Light</tm-option></tm-segmented>
+<tm-chip checked="true" icon="user">Mine</tm-chip>
+<tm-switch checked="true" label="Reduce transparency"/>
+<tm-checkbox checked="true">Charge tax</tm-checkbox>
+<tm-radio name="pay" value="card" checked="true">Card</tm-radio>
+```
+
+```cpp
+tmui::Dropdown(form, {{"open", "Open", tmui::ToneName::Accent}, {"done", "Done", tmui::ToneName::Success}}, "open",
+               {.label = "State"})
+    .onSelect([&](const std::string& value) { setState(value); });
+tmui::Segmented(header, {{"dark", "Dark"}, {"light", "Light"}}, "dark").onSelect(...);
+tmui::Checkbox(form, "Charge tax", true).onChange([&](bool on) { tax = on; });
+```
+
+- The dropdown looks like a field and opens a menu as wide as itself, with the current option checked. A `tone` on
+  an option shows a dot before it. Up or Down on the closed dropdown opens it too.
+- The segmented control turns into a dropdown of the same options when its segments don't fit the width.
+- Switches, checkboxes, radios and chips flip `checked` themselves when clicked (or Enter or Space) and send a
+  `change` event with a `checked` parameter. Radios with the same `name` in a document are a group. Dropdowns and
+  segmented controls send `change` with `value`.
+- Options from code: `setOptions({...})`; from markup, `<tm-option>` children.
+
+The switch row with a title (TmSwitchRow) comes with the list rows in 3c.
+
 ## Screenshots (Linux arm64)
 
 | Dark, two columns | Messages | Light, Copper, reduce transparency, one column |
 |---|---|---|
 | ![dark](phase3/gallery-dark.png) | ![messages](phase3/messages-dark.png) | ![light](phase3/gallery-light-compact.png) |
+
+| Fields | Choosing and search | Fields, light |
+|---|---|---|
+| ![fields](phase3/fields-dark.png) | ![choosing](phase3/choosing-dark.png) | ![fields light](phase3/fields-light.png) |

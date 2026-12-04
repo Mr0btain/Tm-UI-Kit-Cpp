@@ -57,6 +57,77 @@
             </div>
         </div>
 
+
+        <div class="tm-surface section" id="fields">
+            <h2 class="tm-subtitle">Fields</h2>
+            <p class="tm-body tm-muted section-description">Label above, help or error below</p>
+            <div class="stack">
+                <div class="tm-field-pair">
+                    <tm-field label="Name" placeholder="First and last name"/>
+                    <tm-field label="Email" icon="mail" supporting="Receipts go here" value="dana@example.com"/>
+                </div>
+                <div class="tm-field-pair">
+                    <tm-field label="Phone" value="555 01" error="Phone numbers need 10 digits"/>
+                    <tm-field label="Disabled" value="Locked by admin" disabled="disabled"/>
+                </div>
+                <tm-field label="Notes" lines="3" value="Longer text wraps onto more lines, and the field grows with it."/>
+                <tm-field type="password" label="Password" value="bench" show-strength="true" id="password"/>
+                <div class="tm-field-pair">
+                    <tm-field label="First name"/>
+                    <tm-field label="Last name"/>
+                </div>
+            </div>
+            <div class="specimen"><p class="tm-caption">Large, for touch screens</p><div class="specimen-row">
+                <tm-field size="large" placeholder="Search" style="width: 320dp;"/>
+                <tm-button size="large">Find</tm-button>
+            </div></div>
+        </div>
+
+        <div class="tm-surface section" id="choosing">
+            <h2 class="tm-subtitle">Choosing</h2>
+            <p class="tm-body tm-muted section-description">Dropdowns, segments, chips and toggles</p>
+            <div class="tm-field-pair">
+                <tm-dropdown label="State" id="state-dropdown">
+                    <tm-option value="open" tone="accent">Open</tm-option>
+                    <tm-option value="waiting" tone="warning">Waiting</tm-option>
+                    <tm-option value="done" tone="success">Done</tm-option>
+                    <tm-option value="closed" tone="neutral">Closed</tm-option>
+                </tm-dropdown>
+                <tm-dropdown label="Disabled" value="only" disabled="disabled"><tm-option value="only">Only option</tm-option></tm-dropdown>
+            </div>
+            <div class="specimen"><p class="tm-caption">Segmented</p>
+                <tm-segmented value="queue"><tm-option value="queue">Queue</tm-option><tm-option value="ready">Ready</tm-option><tm-option value="all">All</tm-option></tm-segmented>
+            </div>
+            <div class="specimen"><p class="tm-caption">Filter chips</p><div class="specimen-row">
+                <tm-chip checked="true">Open only</tm-chip>
+                <tm-chip icon="user">Mine</tm-chip>
+                <tm-chip icon="alert-triangle">Urgent</tm-chip>
+            </div></div>
+            <div class="specimen"><p class="tm-caption">Toggles</p><div class="specimen-row">
+                <tm-switch checked="true" label="Sample switch"/>
+                <tm-switch disabled="disabled"/>
+                <tm-checkbox checked="true">Charge tax</tm-checkbox>
+                <tm-checkbox disabled="disabled">Disabled</tm-checkbox>
+            </div></div>
+            <div class="specimen"><p class="tm-caption">Radio</p><div class="specimen-row">
+                <tm-radio name="pay" value="card" checked="true">Card</tm-radio>
+                <tm-radio name="pay" value="cash">Cash</tm-radio>
+                <tm-radio name="pay" value="credit">Credit</tm-radio>
+            </div></div>
+        </div>
+
+        <div class="tm-surface section" id="search">
+            <h2 class="tm-subtitle">Search</h2>
+            <p class="tm-body tm-muted section-description">A search field, and one that's busy</p>
+            <div class="stack">
+                <tm-field type="search" placeholder="Search" id="search-field"/>
+                <tm-field type="search" placeholder="Search" value="busy" loading="true"/>
+            </div>
+            <div class="specimen"><p class="tm-caption">Matches in results</p>
+                <div class="stack" id="search-results"/>
+            </div>
+        </div>
+
         <div class="tm-surface section" id="badges">
             <h2 class="tm-subtitle">Badges</h2>
             <p class="tm-body tm-muted section-description">Each tone keeps its color in every theme</p>
@@ -156,10 +227,10 @@
             <p class="tm-title">Components</p>
             <p class="tm-caption tm-muted">Everything in the UI kit, in the theme picked here</p>
         </div>
-        <div class="picker"><p class="tm-caption">Theme</p><div class="tm-button-row" id="palette-picker"/></div>
-        <div class="picker"><p class="tm-caption">Font</p><div class="tm-button-row" id="font-picker"/></div>
-        <div class="picker"><p class="tm-caption">Mode</p><div class="tm-button-row" id="mode-picker"/></div>
-        <div class="picker"><p class="tm-caption">Reduce transparency</p><div class="tm-button-row" id="glass-picker"/></div>
+        <tm-segmented class="picker" label="Theme" size="small" id="palette-picker"/>
+        <tm-segmented class="picker" label="Font" size="small" id="font-picker"/>
+        <tm-segmented class="picker" label="Mode" size="small" id="mode-picker"/>
+        <div class="picker"><p class="tm-caption">Reduce transparency</p><tm-switch id="glass-switch" label="Reduce transparency"/></div>
     </div>
 </header>
 </body>

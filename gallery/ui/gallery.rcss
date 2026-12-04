@@ -33,6 +33,11 @@
 #header-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: var(--tm-space-md) var(--tm-space-lg); }
 #header-title { margin-right: var(--tm-space-xl); }
 .picker > .tm-caption { color: var(--tm-text-muted); margin-bottom: var(--tm-space-xs); }
+/* The switch lines up with the segmented pickers' tracks */
+#glass-switch { margin: 4dp 0; }
+/* A picker shrinks to a dropdown when the window is too narrow for its segments */
+tm-segmented.picker { flex: 0 1 auto; min-width: 140dp; }
+#header-row > div.picker { flex: 0 0 auto; }
 
 /* Swatches for the Colors section */
 .swatch > .chip { width: 72dp; height: 40dp; border-radius: var(--tm-radius-chip); border: 1dp var(--tm-hairline); margin-bottom: var(--tm-space-xs); }

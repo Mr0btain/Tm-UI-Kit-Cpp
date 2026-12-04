@@ -8,7 +8,9 @@
 #include <tmui/components/Button.hpp>
 #include <tmui/components/Dialog.hpp>
 #include <tmui/components/Feedback.hpp>
+#include <tmui/components/Inputs.hpp>
 #include <tmui/components/Menu.hpp>
+#include <tmui/components/Selection.hpp>
 #include <tmui/components/Surface.hpp>
 
 #include <RmlUi/Core.h>
@@ -666,3 +668,261 @@ TEST_CASE("surfaces: levels, glass, dividers, and clickable surfaces")
     kit.click(card);
     CHECK(clicks == 1);
 }
+
+// --- Phase 3b: fields, search, choosing ---
+
+TEST_CASE("passwordStrength: strong needs eight with upper, lower, number and symbol (PasswordStrengthTest)")
+{
+    using tmui::PasswordStrength;
+    CHECK(tmui::passwordStrength("Bench#2026") == PasswordStrength::Strong);
+    CHECK(tmui::passwordStrength("Bn#2026") == PasswordStrength::Weak);
+    CHECK(tmui::passwordStrength("bench#2026") == PasswordStrength::Weak);
+    CHECK(tmui::passwordStrength("BENCH#2026") == PasswordStrength::Weak);
+    CHECK(tmui::passwordStrength("Bench#Shop") == PasswordStrength::Weak);
+    CHECK(tmui::passwordStrength("Bench2026x") == PasswordStrength::Weak);
+    CHECK(tmui::passwordStrength("") == PasswordStrength::Weak);
+}
+
+TEST_CASE("highlightMatch: every match is bold in its original case; no match or no query leaves it alone (HighlightMatchTest)")
+{
+    using Ranges = std::vector<std::pair<std::size_t, std::size_t>>;
+    CHECK(tmui::findMatches("Dana Dane", "dan") == Ranges{{0, 3}, {5, 8}});
+    CHECK(tmui::highlightMatch("Dana Dane", "dan") ==
+          "<span class=\"tm-match\">Dan</span>a <span class=\"tm-match\">Dan</span>e");
+    CHECK(tmui::findMatches("Dana", "zz").empty());
+    CHECK(tmui::findMatches("Dana", " ").empty());
+    CHECK(tmui::highlightMatch("Dana", "") == "Dana");
+    CHECK(tmui::highlightMatch("Tom & Jerry", "jer") == "Tom &amp; <span class=\"tm-match\">Jer</span>ry");
+}
+
+TEST_CASE("tm-field: typing follows into value=, focus draws the border, errors replace the help")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<tm-field id="f" label="Email" supporting="Receipts go here" placeholder="you@example.com"/>)");
+    tmui::TextField field(doc->GetElementById("f"));
+    REQUIRE(field.input());
+    std::vector<std::string> changes;
+    std::string submitted;
+    field.onChange([&](const std::string& value) { changes.push_back(value); });
+    field.onSubmit([&](const std::string& value) { submitted = value; });
+
+    CHECK(field.element()->GetBox().GetSize(Rml::BoxArea::Border).y > 40.f); // label + well + help
+    Rml::ElementList wells;
+    field.element()->GetElementsByClassName(wells, "tm-field-well");
+    REQUIRE(wells.size() == 1);
+    CHECK(wells[0]->GetBox().GetSize(Rml::BoxArea::Border).y == doctest::Approx(40.f));
+
+    kit.click(wells[0]); // the padding, not the input: still puts the caret in
+    CHECK(kit.focused() == field.input());
+    CHECK(field.element()->IsClassSet("tm-focused"));
+    kit.context->ProcessTextInput("dana");
+    kit.update();
+    CHECK(field.value() == "dana");
+    CHECK_FALSE(changes.empty());
+    CHECK(changes.back() == "dana");
+    kit.key(Rml::Input::KI_RETURN);
+    CHECK(submitted == "dana");
+
+    field.setError("Not an email address");
+    kit.update();
+    CHECK(field.element()->IsClassSet("tm-error"));
+    CHECK(field.element()->GetInnerRML().find("Not an email address") != std::string::npos);
+    CHECK(field.element()->GetInnerRML().find("Receipts go here") == std::string::npos);
+    field.setError("").setValue("set from code");
+    kit.update();
+    CHECK(field.input()->GetAttribute<Rml::String>("value", "") == "set from code");
+    CHECK(field.input() == kit.focused()); // syncing attributes doesn't rebuild the input
+
+    kit.clickAt({790.f, 590.f});
+    CHECK_FALSE(field.element()->IsClassSet("tm-focused"));
+    field.setDisabled(true);
+    kit.update();
+    CHECK(field.input()->HasAttribute("disabled"));
+}
+
+TEST_CASE("password field: the eye shows it, the meter follows the strength; search clears and shows loading")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<div id="box"/>)");
+    Rml::Element* box = doc->GetElementById("box");
+    tmui::PasswordField password(box, {.value = "bench", .showStrength = true});
+    std::vector<bool> strengths;
+    password.onStrengthChange([&](bool strong) { strengths.push_back(strong); });
+    kit.update();
+    REQUIRE(password.input());
+    CHECK(password.input()->GetAttribute<Rml::String>("type", "") == "password");
+    Rml::ElementList buttons;
+    password.element()->GetElementsByTagName(buttons, "tm-icon-button");
+    REQUIRE(buttons.size() == 1);
+    kit.click(buttons[0]);
+    CHECK(password.input()->GetAttribute<Rml::String>("type", "") == "text");
+    CHECK(buttons[0]->GetAttribute<Rml::String>("icon", "") == "eye-off");
+    CHECK(strengths == std::vector<bool>{false});
+
+    Rml::ElementList meters;
+    password.element()->GetElementsByClassName(meters, "tm-strength");
+    REQUIRE(meters.size() == 1);
+    CHECK_FALSE(meters[0]->IsClassSet("tm-strong"));
+    CHECK(kit.focused() == password.input()); // the eye hands focus back to the field
+    kit.key(Rml::Input::KI_END);
+    kit.context->ProcessTextInput("#2026B");
+    kit.update();
+    CHECK(password.value() == "bench#2026B");
+    CHECK(meters[0]->IsClassSet("tm-strong"));
+    CHECK(strengths == std::vector<bool>{false, true});
+
+    tmui::SearchField search(box, {.query = "dana"});
+    std::string last = "unset";
+    search.onChange([&](const std::string& value) { last = value; });
+    kit.update();
+    buttons.clear();
+    search.element()->GetElementsByTagName(buttons, "tm-icon-button");
+    REQUIRE(buttons.size() == 1);
+    CHECK(buttons[0]->GetProperty("display")->Get<Rml::Style::Display>() != Rml::Style::Display::None);
+    kit.click(buttons[0]);
+    CHECK(search.value().empty());
+    CHECK(last.empty());
+    CHECK(buttons[0]->GetProperty("display")->Get<Rml::Style::Display>() == Rml::Style::Display::None);
+    CHECK(kit.focused() == search.input());
+
+    search.setLoading(true);
+    search.setValue("busy");
+    kit.update();
+    Rml::ElementList spinners;
+    search.element()->GetElementsByClassName(spinners, "tm-spinner");
+    REQUIRE(spinners.size() == 1);
+    CHECK(spinners[0]->GetProperty("display")->Get<Rml::Style::Display>() != Rml::Style::Display::None);
+    CHECK(buttons[0]->GetProperty("display")->Get<Rml::Style::Display>() == Rml::Style::Display::None);
+}
+
+TEST_CASE("tm-dropdown: shows the pick or the placeholder, opens a menu as wide as itself, picks by keyboard")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(
+        <div style="width: 300dp;"><tm-dropdown id="d" label="State">
+            <tm-option value="open" tone="accent">Open</tm-option>
+            <tm-option value="done" tone="success">Done &amp; dusted</tm-option>
+        </tm-dropdown></div>)");
+    tmui::Dropdown dropdown(doc->GetElementById("d"));
+    std::vector<std::string> picks;
+    dropdown.onSelect([&](const std::string& value) { picks.push_back(value); });
+    CHECK(dropdown.element()->GetInnerRML().find("Choose one") != std::string::npos);
+
+    Rml::ElementList wells;
+    dropdown.element()->GetElementsByClassName(wells, "tm-field-well");
+    REQUIRE(wells.size() == 1);
+    kit.click(wells[0]);
+    CHECK(dropdown.element()->IsClassSet("tm-open"));
+    Rml::ElementDocument* menu = kit.context->GetDocument(kit.context->GetNumDocuments() - 1);
+    REQUIRE(menu != doc);
+    Rml::ElementList panels;
+    menu->GetElementsByClassName(panels, "tm-menu");
+    REQUIRE(panels.size() == 1);
+    CHECK(panels[0]->GetBox().GetSize(Rml::BoxArea::Border).x >= 299.f);
+    CHECK(menu->GetInnerRML().find("Done &amp; dusted") != std::string::npos); // decoded, then escaped once
+
+    kit.key(Rml::Input::KI_DOWN);
+    kit.key(Rml::Input::KI_RETURN);
+    kit.update();
+    CHECK(picks == std::vector<std::string>{"done"});
+    CHECK(dropdown.value() == "done");
+    CHECK_FALSE(dropdown.element()->IsClassSet("tm-open"));
+    CHECK(dropdown.element()->GetInnerRML().find("Done &amp; dusted") != std::string::npos);
+    Rml::ElementList dots;
+    wells[0]->GetElementsByTagName(dots, "tm-dot");
+    REQUIRE(dots.size() == 1);
+    CHECK(dots[0]->GetAttribute<Rml::String>("tone", "") == "success");
+
+    dropdown.setDisabled(true);
+    kit.update();
+    kit.click(wells[0]);
+    CHECK_FALSE(dropdown.element()->IsClassSet("tm-open"));
+}
+
+TEST_CASE("tm-segmented: picks by click, and turns into a dropdown when there's no room")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<div id="box" style="width: 500dp;"/>)");
+    Rml::Element* box = doc->GetElementById("box");
+    tmui::Segmented segmented(box, {{"queue", "Queue"}, {"ready", "Ready"}, {"all", "All"}}, "queue");
+    std::vector<std::string> picks;
+    segmented.onSelect([&](const std::string& value) { picks.push_back(value); });
+    kit.update();
+    kit.update();
+    Rml::ElementList segments;
+    segmented.element()->GetElementsByClassName(segments, "tm-segment");
+    REQUIRE(segments.size() == 3);
+    CHECK(segments[0]->IsClassSet("tm-selected"));
+    CHECK_FALSE(segmented.element()->IsClassSet("tm-collapsed"));
+    kit.click(segments[1]);
+    CHECK(picks == std::vector<std::string>{"ready"});
+    CHECK(segments[1]->IsClassSet("tm-selected"));
+    CHECK_FALSE(segments[0]->IsClassSet("tm-selected"));
+
+    box->SetProperty("width", "80dp");
+    kit.update();
+    kit.update();
+    CHECK(segmented.element()->IsClassSet("tm-collapsed"));
+    Rml::ElementList inner;
+    segmented.element()->GetElementsByTagName(inner, "tm-dropdown");
+    REQUIRE(inner.size() == 1);
+    CHECK(inner[0]->GetAttribute<Rml::String>("value", "") == "ready");
+    tmui::Dropdown(inner[0]).open();
+    kit.update();
+    kit.key(Rml::Input::KI_DOWN);
+    kit.key(Rml::Input::KI_RETURN);
+    CHECK(picks == std::vector<std::string>{"ready", "all"}); // once, from the segmented control
+    CHECK(segmented.value() == "all");
+
+    box->SetProperty("width", "500dp");
+    kit.update();
+    kit.update();
+    CHECK_FALSE(segmented.element()->IsClassSet("tm-collapsed"));
+}
+
+TEST_CASE("toggles: switch, checkbox, chip flip; radios in a group pick one; disabled ones don't move")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(
+        <tm-switch id="s"/> <tm-checkbox id="c" checked="true">Charge tax</tm-checkbox> <tm-chip id="chip" icon="user">Mine</tm-chip>
+        <tm-checkbox id="off" disabled="disabled">Disabled</tm-checkbox>
+        <div id="radios"/>)");
+    std::vector<bool> flips;
+    tmui::Switch sw(doc->GetElementById("s"));
+    sw.onChange([&](bool on) { flips.push_back(on); });
+    kit.click(sw.element());
+    CHECK(sw.checked());
+    CHECK(sw.element()->IsClassSet("tm-checked"));
+    CHECK(kit.focused() == sw.element()); // not the thumb that was under the pointer
+    kit.key(Rml::Input::KI_SPACE); // focused by the click
+    CHECK_FALSE(sw.checked());
+    CHECK(flips == std::vector<bool>{true, false});
+
+    tmui::Checkbox box(doc->GetElementById("c"));
+    CHECK(box.element()->IsClassSet("tm-checked"));
+    kit.click(box.element());
+    CHECK_FALSE(box.checked());
+    tmui::FilterChip chip(doc->GetElementById("chip"));
+    CHECK(chip.element()->GetChild(1)->IsClassSet("tm-chip-icon"));
+    kit.click(chip.element());
+    CHECK(chip.checked());
+    tmui::Checkbox off(doc->GetElementById("off"));
+    kit.click(off.element());
+    CHECK_FALSE(off.checked());
+
+    Rml::Element* radios = doc->GetElementById("radios");
+    tmui::Radio card(radios, "pay", "card", "Card", true);
+    tmui::Radio cash(radios, "pay", "cash", "Cash");
+    tmui::Radio other(radios, "elsewhere", "x", "Other group", true);
+    std::vector<bool> cashChanges;
+    cash.onChange([&](bool on) { cashChanges.push_back(on); });
+    kit.update();
+    kit.click(cash.element());
+    CHECK(cash.checked());
+    CHECK_FALSE(card.checked());
+    CHECK(other.checked());
+    kit.click(cash.element()); // already picked
+    CHECK(cash.checked());
+    CHECK(cashChanges == std::vector<bool>{true});
+}
+
