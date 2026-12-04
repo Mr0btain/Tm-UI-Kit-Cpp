@@ -1,0 +1,130 @@
+/*
+ * The kit's base styles: the basics RmlUi doesn't have, the backdrop, surfaces, glass, dividers, the interaction
+ * tint and scrollbars. Link it after tm-tokens.rcss; every value here is a token variable.
+ *
+ * tmui::Theme puts these classes on body: tm-dark or tm-light, and tm-solid with reduce transparency on
+ */
+
+/* --- Basics: RmlUi has no built in stylesheet --- */
+body, div, p, h1, h2, h3, span, button, input, textarea, select, label, header, nav, main, section, footer, ul, li {
+    box-sizing: border-box;
+}
+body, div, p, h1, h2, h3, header, nav, main, section, footer, ul, li { display: block; }
+span, label, strong, em { display: inline; }
+strong { font-weight: 600; }
+
+/* TmBackdrop: the app background with one soft glow in the top left */
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    font-family: var(--tm-font-text);
+    font-weight: 400;
+    font-size: 14dp;
+    line-height: 20dp;
+    color: var(--tm-text);
+    background-color: var(--tm-background);
+    decorator: radial-gradient(circle 70vw at 15% 5%, var(--tm-glow), transparent);
+}
+
+.tm-muted { color: var(--tm-text-muted); }
+.tm-faint { color: var(--tm-text-faint); }
+
+/* --- Surfaces (Surfaces.kt) --- */
+
+/* TmSurface: opaque, so text stays sharp. For cards, panels and list rows */
+.tm-surface {
+    background-color: var(--tm-surface);
+    border: 1dp var(--tm-hairline);
+    border-radius: var(--tm-radius-panel);
+}
+.tm-surface.tm-raised { background-color: var(--tm-surface-raised); }
+.tm-surface.tm-sunken { background-color: var(--tm-surface-sunken); }
+.tm-surface.tm-borderless { border-width: 0; }
+
+/*
+ * TmGlassSurface: smoked glass for things that float over content (rails, bars, dialogs, menus). It blurs whatever is
+ * drawn under it. Put a <div class="tm-noise"/> first inside for the grain
+ */
+.tm-glass {
+    position: relative;
+    background-color: var(--tm-glass);
+    backdrop-filter: blur(var(--tm-glass-blur));
+    border: 1dp var(--tm-hairline);
+    border-radius: var(--tm-radius-panel);
+}
+.tm-glass.tm-borderless { border-width: 0; }
+.tm-glass > .tm-noise {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    border-radius: var(--tm-radius-panel);
+    decorator: image(../textures/noise.tga repeat);
+    opacity: var(--tm-glass-noise);
+    pointer-events: none;
+}
+
+/* Reduce transparency: glass becomes a raised solid surface */
+body.tm-solid .tm-glass {
+    background-color: var(--tm-surface-raised);
+    backdrop-filter: none;
+}
+body.tm-solid .tm-noise { display: none; }
+
+/* TmDivider: one line between things */
+.tm-divider { height: 1dp; background-color: var(--tm-hairline); }
+.tm-divider.tm-vertical { width: 1dp; height: auto; }
+
+/* --- Hover, press and focus (Interaction.kt) ---
+ * A tint of the content color over anything clickable: 6% hovered, 12% pressed. The tint is a child,
+ * <div class="tm-tint"/>, so it can fade without touching the control's own fill */
+.tm-tint {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    border-radius: var(--tm-radius-control);
+    background-color: var(--tm-text);
+    opacity: 0;
+    transition: opacity 0.12s cubic-out;
+    pointer-events: none;
+}
+.tm-clickable { position: relative; }
+.tm-clickable:hover > .tm-tint { opacity: var(--tm-hover-alpha); }
+.tm-clickable:active > .tm-tint { opacity: var(--tm-pressed-alpha); }
+.tm-clickable.tm-disabled { opacity: var(--tm-disabled-alpha); tab-index: none; focus: none; }
+.tm-clickable.tm-disabled > .tm-tint { opacity: 0; }
+
+/*
+ * Accent ring while focused from the keyboard (:focus-visible: Tab and arrow keys, and tmui::focus after a key
+ * press), not after a click or tap. Drawn inside the control, so layout doesn't move
+ */
+.tm-clickable { tab-index: auto; }
+.tm-clickable:focus-visible { box-shadow: var(--tm-accent) 0 0 0 2dp inset; }
+
+/* Scroll containers: <div class="tm-scroll"> scrolls vertically, tm-scroll-x sideways too */
+.tm-scroll { overflow-y: auto; }
+.tm-scroll-x { overflow-x: auto; }
+
+/* --- Scrollbars (TmScrollbar): 6dp thick, pill shaped, at least 40dp long, textFaint at half alpha, textMuted on hover --- */
+scrollbarvertical { width: 10dp; margin: 4dp 2dp 4dp 0; }
+scrollbarvertical slidertrack { background-color: transparent; }
+scrollbarvertical sliderbar {
+    width: 6dp;
+    margin-left: 2dp;
+    min-height: 40dp;
+    border-radius: 3dp;
+    background-color: var(--tm-scrollbar);
+    transition: background-color 0.2s linear-in-out;
+}
+scrollbarvertical sliderbar:hover, scrollbarvertical sliderbar:active { background-color: var(--tm-text-muted); }
+scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; height: 0; }
+scrollbarhorizontal { height: 10dp; margin: 0 4dp 2dp 4dp; }
+scrollbarhorizontal slidertrack { background-color: transparent; }
+scrollbarhorizontal sliderbar {
+    height: 6dp;
+    margin-top: 2dp;
+    min-width: 40dp;
+    border-radius: 3dp;
+    background-color: var(--tm-scrollbar);
+    transition: background-color 0.2s linear-in-out;
+}
+scrollbarhorizontal sliderbar:hover, scrollbarhorizontal sliderbar:active { background-color: var(--tm-text-muted); }
+scrollbarhorizontal sliderarrowdec, scrollbarhorizontal sliderarrowinc { width: 0; height: 0; }

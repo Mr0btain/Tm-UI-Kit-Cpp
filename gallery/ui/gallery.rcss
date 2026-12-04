@@ -1,0 +1,45 @@
+/* The gallery's own layout. Components come from the kit's stylesheets */
+
+#scroller {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    overflow-y: auto;
+    padding: 0 var(--tm-space-lg) var(--tm-space-xl) var(--tm-space-lg);
+}
+/* Room for the header floating on top; the content scrolls under it */
+#header-space { height: 112dp; }
+
+#columns { display: flex; flex-direction: row; align-items: flex-start; gap: var(--tm-space-lg); }
+.column { flex: 1 1 0; display: flex; flex-direction: column; gap: var(--tm-space-lg); }
+
+/* GallerySection: a titled card */
+.section { padding: var(--tm-space-lg); }
+.section > h2 { margin-bottom: var(--tm-space-xxs); }
+.section > .section-description { margin-bottom: var(--tm-space-md); }
+.section > * + .specimen, .section > * + .stack { margin-top: var(--tm-space-md); }
+
+/* Specimen: a caption naming the state, then the samples in a wrapping row */
+.specimen > .tm-caption { color: var(--tm-text-faint); margin-bottom: var(--tm-space-sm); }
+.specimen-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--tm-space-sm); }
+.stack > * + * { margin-top: var(--tm-space-sm); }
+.split { display: flex; flex-direction: row; gap: var(--tm-space-md); }
+.split > * { flex: 1 1 0; }
+
+#header {
+    position: absolute;
+    top: var(--tm-space-sm); left: var(--tm-space-sm); right: var(--tm-space-sm);
+    padding: var(--tm-space-md) var(--tm-space-lg);
+}
+#header-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: var(--tm-space-md) var(--tm-space-lg); }
+#header-title { margin-right: var(--tm-space-xl); }
+.picker > .tm-caption { color: var(--tm-text-muted); margin-bottom: var(--tm-space-xs); }
+/* The switch lines up with the segmented pickers' tracks */
+#glass-switch { margin: 4dp 0; }
+/* A picker shrinks to a dropdown when the window is too narrow for its segments */
+tm-segmented.picker { flex: 0 1 auto; min-width: 140dp; }
+#header-row > div.picker { flex: 0 0 auto; }
+
+/* Swatches for the Colors section */
+.swatch > .chip { width: 72dp; height: 40dp; border-radius: var(--tm-radius-chip); border: 1dp var(--tm-hairline); margin-bottom: var(--tm-space-xs); }
+.tone-swatch > .chips { display: flex; flex-direction: row; margin-bottom: var(--tm-space-xs); }
+.tone-swatch .half { width: 36dp; height: 40dp; border-radius: var(--tm-radius-chip); text-align: center; line-height: 40dp; }

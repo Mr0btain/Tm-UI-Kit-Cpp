@@ -1,0 +1,101 @@
+# Builds the kit and the Phase 0 spike on every target: Windows x64 and arm64 (DirectX 12), Linux x64 and arm64
+# (OpenGL 3.3), and macOS as a universal binary (OpenGL 3.3). Linux also runs the spike's self-test (mouse, keyboard,
+# typing, IME, touch) and draws screenshots under Xvfb with Mesa's software renderer. Other targets try the same but
+# may have no GPU
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows x64, runner: windows-latest, preset: windows-x64, exe: build/windows-x64/spike/Release/tm-spike.exe }
+          - { name: Windows arm64, runner: windows-11-arm, preset: windows-arm64, exe: build/windows-arm64/spike/Release/tm-spike.exe }
+          - { name: Linux x64, runner: ubuntu-24.04, preset: release, exe: build/release/spike/tm-spike }
+          - { name: Linux arm64, runner: ubuntu-24.04-arm, preset: release, exe: build/release/spike/tm-spike }
+          - { name: macOS universal, runner: macos-latest, preset: macos-universal, exe: build/macos-universal/spike/tm-spike }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # SDL3's X11 and Wayland video, input method and udev support, plus Xvfb and Mesa to draw without a display
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+            libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libegl1-mesa-dev libgl1-mesa-dev \
+            libdrm-dev libgbm-dev libibus-1.0-dev libdbus-1-dev libudev-dev \
+            xvfb libgl1-mesa-dri
+
+      - name: macOS packages
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }} --parallel
+
+      # Unit tests, and a check that the generated theme files match tokens/tm-tokens.json
+      - name: Test
+        run: ctest --test-dir build/${{ matrix.preset }} -C Release --output-on-failure
+
+      - name: Self-test, screenshots and frame times (Linux)
+        if: runner.os == 'Linux'
+        # bash given explicitly runs with pipefail, so a failing self-test fails the job despite the tee
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          mkdir -p out
+          xvfb-run -a -s "-screen 0 1400x900x24" ${{ matrix.exe }} --screenshot out/dark.png
+          xvfb-run -a -s "-screen 0 1400x900x24" ${{ matrix.exe }} --palette copper --light --font atkinson --scroll 330 --screenshot out/copper-light.png
+          xvfb-run -a -s "-screen 0 1400x900x24" ${{ matrix.exe }} --palette mono --font system --scroll 330 --screenshot out/mono-system.png
+          xvfb-run -a -s "-screen 0 1400x900x24" ${{ matrix.exe }} --scroll 520 --screenshot out/glass-over-list.png
+          mkdir -p out/selftest
+          xvfb-run -a -s "-screen 0 1400x900x24" ${{ matrix.exe }} --selftest out/selftest | tee out/selftest.txt
+          xvfb-run -a -s "-screen 0 1400x900x24" ${{ matrix.exe }} --bench | tee out/bench.txt
+          xvfb-run -a -s "-screen 0 1400x900x24" ${{ matrix.exe }} --solid --bench | tee out/bench-solid.txt
+
+      - name: Screenshot (macOS, best effort)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          mkdir -p out
+          mkdir -p out/selftest
+          ${{ matrix.exe }} --selftest out/selftest | tee out/selftest.txt
+          ${{ matrix.exe }} --screenshot out/dark.png
+          ${{ matrix.exe }} --bench | tee out/bench.txt
+
+      # Hosted Windows runners may have no DirectX 12 GPU; a real machine is the real check
+      - name: Self-test and frame times (Windows, best effort)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p out
+          ${{ matrix.exe }} --selftest | tee out/selftest.txt
+          ${{ matrix.exe }} --bench | tee out/bench.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spike-${{ matrix.preset }}-${{ runner.arch }}
+          path: out/
+          if-no-files-found: ignore

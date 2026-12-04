@@ -1,0 +1,928 @@
+// Phases 2 and 3: resources, the focus ring, actions, menus, dialogs and the components. Drives an RmlUi context directly
+// with mouse, keyboard and touch input, so it needs no window or GPU
+
+#include <tmui/Kit.hpp>
+#include <tmui/Overlay.hpp>
+#include <tmui/Resources.hpp>
+#include <tmui/Theme.hpp>
+#include <tmui/components/Button.hpp>
+#include <tmui/components/Dialog.hpp>
+#include <tmui/components/Feedback.hpp>
+#include <tmui/components/Inputs.hpp>
+#include <tmui/components/Menu.hpp>
+#include <tmui/components/Selection.hpp>
+#include <tmui/components/Surface.hpp>
+
+#include <RmlUi/Core.h>
+
+#include <doctest/doctest.h>
+
+#include <filesystem>
+#include <fstream>
+
+namespace {
+
+class NullRenderer : public Rml::RenderInterface {
+public:
+    Rml::CompiledGeometryHandle CompileGeometry(Rml::Span<const Rml::Vertex>, Rml::Span<const int>) override { return 1; }
+    void RenderGeometry(Rml::CompiledGeometryHandle, Rml::Vector2f, Rml::TextureHandle) override {}
+    void ReleaseGeometry(Rml::CompiledGeometryHandle) override {}
+    Rml::TextureHandle LoadTexture(Rml::Vector2i& dimensions, const Rml::String&) override
+    {
+        dimensions = {1, 1};
+        return 1;
+    }
+    Rml::TextureHandle GenerateTexture(Rml::Span<const Rml::byte>, Rml::Vector2i) override { return 1; }
+    void ReleaseTexture(Rml::TextureHandle) override {}
+    void EnableScissorRegion(bool) override {}
+    void SetScissorRegion(Rml::Rectanglei) override {}
+};
+
+class TestSystem : public Rml::SystemInterface {
+public:
+    double GetElapsedTime() override { return time; }
+    void JoinPath(Rml::String& out, const Rml::String& document, const Rml::String& path) override
+    {
+        out = tmui::Resources::join(document, path);
+    }
+    double time = 0;
+};
+
+const char* const screenRml = R"(
+<rml><head>
+    <link type="text/rcss" href="tm://rcss/tm-tokens.rcss"/>
+    <link type="text/rcss" href="tm://rcss/tm-base.rcss"/>
+    <link type="text/rcss" href="tm://rcss/tm-components.rcss"/>
+</head><body>
+    <div class="tm-button-row" style="margin: 20dp;">
+        <tm-button id="first" action="save">Save</tm-button>
+        <tm-button id="second" variant="secondary" icon="check">Print</tm-button>
+        <tm-button id="off" variant="secondary" disabled="disabled" action="save">Off</tm-button>
+        <tm-button id="third" variant="ghost">Cancel</tm-button>
+    </div>
+</body></rml>)";
+
+/** A 800x600 context running the kit, with a screen of buttons */
+struct Kit {
+    NullRenderer renderer;
+    TestSystem system;
+    Rml::Context* context = nullptr;
+    Rml::ElementDocument* document = nullptr;
+
+    Kit()
+    {
+        Rml::SetRenderInterface(&renderer);
+        Rml::SetSystemInterface(&system);
+        REQUIRE(tmui::initialise());
+        context = Rml::CreateContext("kit-test", {800, 600});
+        REQUIRE(context);
+        tmui::Theme theme;
+        theme.apply(context);
+        document = context->LoadDocumentFromMemory(screenRml, "tm://test.rml");
+        REQUIRE(document);
+        document->Show();
+        update();
+    }
+    ~Kit() { tmui::shutdown(); }
+
+    Rml::Element* byId(const char* id) const { return document->GetElementById(id); }
+
+    void update()
+    {
+        system.time += 0.5; // past any transition
+        context->Update();
+    }
+
+    static Rml::Vector2f centerOf(Rml::Element* element)
+    {
+        return element->GetAbsoluteOffset(Rml::BoxArea::Border) + element->GetBox().GetSize(Rml::BoxArea::Border) * 0.5f;
+    }
+
+    void click(Rml::Element* element)
+    {
+        clickAt(centerOf(element));
+    }
+
+    void clickAt(Rml::Vector2f at)
+    {
+        context->ProcessMouseMove(int(at.x), int(at.y), 0);
+        context->ProcessMouseButtonDown(0, 0);
+        context->ProcessMouseButtonUp(0, 0);
+        update();
+    }
+
+    void tap(Rml::Element* element)
+    {
+        const Rml::Vector2f at = centerOf(element);
+        context->ProcessTouchStart(Rml::TouchList{Rml::Touch{7, at}}, 0);
+        context->ProcessTouchEnd(Rml::TouchList{Rml::Touch{7, at}}, 0);
+        update();
+    }
+
+    void key(Rml::Input::KeyIdentifier key, int modifiers = 0)
+    {
+        context->ProcessKeyDown(key, modifiers);
+        context->ProcessKeyUp(key, modifiers);
+        update();
+    }
+
+    Rml::Element* focused() const { return context->GetFocusElement(); }
+
+    /** Documents that are open and not on their way out */
+    int visibleDocuments() const
+    {
+        int count = 0;
+        for (int i = 0; i < context->GetNumDocuments(); ++i)
+            if (context->GetDocument(i)->IsVisible())
+                ++count;
+        return count;
+    }
+};
+
+} // namespace
+
+TEST_CASE("resources: the kit's files are built in as tm://, and paths join within a scheme")
+{
+    CHECK(tmui::Resources::exists("tm://rcss/tm-base.rcss"));
+    CHECK(tmui::Resources::exists("tm://icons/check.svg"));
+    CHECK(tmui::Resources::exists("tm://fonts/jbmono_reg.ttf"));
+    CHECK(tmui::Resources::exists("tm://licenses/Barlow-OFL.txt"));
+    CHECK_FALSE(tmui::Resources::exists("tm://rcss/nope.rcss"));
+    CHECK_FALSE(tmui::Resources::exists("nope://anything"));
+
+    const auto base = tmui::Resources::read("tm://rcss/tm-base.rcss");
+    REQUIRE(base);
+    CHECK(std::string_view(reinterpret_cast<const char*>(base->data), base->size).find(".tm-glass") != std::string_view::npos);
+
+    CHECK(tmui::Resources::join("tm://rcss/tm-base.rcss", "../textures/noise.tga") == "tm://textures/noise.tga");
+    CHECK(tmui::Resources::join("tm://rcss/tm-base.rcss", "tm-tokens.rcss") == "tm://rcss/tm-tokens.rcss");
+    CHECK(tmui::Resources::join("/home/me/ui/screen.rml", "./img/../logo.svg") == "/home/me/ui/logo.svg");
+    CHECK(tmui::Resources::join("C:/ui/screen.rml", "tm://icons/x.svg") == "tm://icons/x.svg");
+    CHECK(tmui::Resources::join("ui/screen.rml", "/etc/x") == "/etc/x");
+    CHECK(tmui::Resources::join("ui/screen.rml", "x.rcss") == "ui/x.rcss");
+
+    // An app's own folder under its own scheme
+    const auto dir = std::filesystem::temp_directory_path() / "tmui-resources-test";
+    std::filesystem::create_directories(dir / "screens");
+    std::ofstream(dir / "screens" / "home.rml") << "<rml/>";
+    tmui::Resources::mount("app", dir.string());
+    CHECK(tmui::Resources::exists("app://screens/home.rml"));
+    const auto home = tmui::Resources::read("app://screens/home.rml");
+    REQUIRE(home);
+    CHECK(home->size == 6);
+    tmui::Resources::unmount("app");
+    CHECK_FALSE(tmui::Resources::exists("app://screens/home.rml"));
+    std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("the focus ring shows for keyboard focus only")
+{
+    Kit kit;
+    Rml::Element* first = kit.byId("first");
+    Rml::Element* second = kit.byId("second");
+
+    // Clicking focuses, but doesn't show the ring
+    kit.click(first);
+    CHECK(kit.focused() == first);
+    CHECK_FALSE(first->IsPseudoClassSet("focus-visible"));
+
+    // Tab moves on and shows it, with the accent color inside the button
+    kit.key(Rml::Input::KI_TAB);
+    CHECK(kit.focused() == second);
+    CHECK(second->IsPseudoClassSet("focus-visible"));
+    CHECK_FALSE(first->IsPseudoClassSet("focus-visible"));
+    CHECK(second->GetProperty("box-shadow")->ToString().find("inset") != std::string::npos);
+
+    // Tab skips the disabled button
+    kit.key(Rml::Input::KI_TAB);
+    CHECK(kit.focused() == kit.byId("third"));
+
+    // Clicking the focused button hides the ring again
+    kit.click(kit.byId("third"));
+    CHECK_FALSE(kit.byId("third")->IsPseudoClassSet("focus-visible"));
+}
+
+TEST_CASE("action= runs the app's handler, by click, tap and Enter; disabled buttons don't")
+{
+    Kit kit;
+    int saves = 0;
+    tmui::onAction(kit.context, "save", [&](Rml::Element& element) {
+        CHECK(element.GetId() == "first");
+        ++saves;
+    });
+
+    kit.click(kit.byId("first"));
+    CHECK(saves == 1);
+    kit.tap(kit.byId("first"));
+    CHECK(saves == 2);
+    kit.key(Rml::Input::KI_RETURN); // still focused from the tap
+    CHECK(saves == 3);
+
+    kit.click(kit.byId("off"));
+    CHECK(saves == 3);
+}
+
+TEST_CASE("tm-button: markup and the C++ wrapper build the same element")
+{
+    Kit kit;
+    Rml::Element* second = kit.byId("second");
+    REQUIRE(second->GetNumChildren() >= 3);
+    CHECK(second->GetChild(0)->IsClassSet("tm-tint"));
+    CHECK(second->GetChild(1)->GetTagName() == "svg");
+    CHECK(second->GetChild(1)->GetAttribute<Rml::String>("src", "") == "tm://icons/check.svg");
+    CHECK(second->IsClassSet("tm-clickable"));
+
+    int clicks = 0;
+    tmui::Button made(kit.byId("first")->GetParentNode(), "Made in C++", {.variant = tmui::Variant::Danger, .icon = "x"});
+    made.onClick([&] { ++clicks; });
+    kit.update();
+    REQUIRE(made.element());
+    CHECK(made.element()->GetAttribute<Rml::String>("variant", "") == "danger");
+    CHECK(made.element()->GetInnerRML().find("Made in C++") != std::string::npos);
+    kit.click(made.element());
+    CHECK(clicks == 1);
+
+    made.setDisabled(true);
+    kit.update();
+    kit.click(made.element());
+    CHECK(clicks == 1);
+
+    made.setDisabled(false).setText("Renamed & <escaped>");
+    kit.update();
+    CHECK(made.element()->GetInnerRML().find("Made in C++") == std::string::npos);
+    kit.click(made.element());
+    CHECK(clicks == 2);
+}
+
+TEST_CASE("menu: opens under its anchor, keys move and pick, focus comes back")
+{
+    Kit kit;
+    Rml::Element* anchor = kit.byId("second");
+    std::string picked;
+    int dismissed = 0;
+    auto open = [&] {
+        return tmui::openMenu(anchor,
+            {{.text = "Rename", .onClick = [&] { picked = "rename"; }},
+                {.text = "Archive", .onClick = [&] { picked = "archive"; }, .enabled = false},
+                {.text = "Mark ready", .onClick = [&] { picked = "ready"; }, .selected = true},
+                {.text = "Delete", .onClick = [&] { picked = "delete"; }, .destructive = true}},
+            {.onDismiss = [&] { ++dismissed; }});
+    };
+
+    // Opened from the keyboard: the selected item has focus and the ring
+    kit.click(kit.byId("first"));
+    kit.key(Rml::Input::KI_TAB);
+    REQUIRE(kit.focused() == anchor);
+    tmui::Overlay menu = open();
+    kit.update();
+    REQUIRE(menu.isOpen());
+    Rml::Element* panel = menu.panel();
+    REQUIRE(panel);
+    const float anchorBottom = anchor->GetAbsoluteOffset(Rml::BoxArea::Border).y + anchor->GetBox().GetSize(Rml::BoxArea::Border).y;
+    CHECK(panel->GetAbsoluteOffset(Rml::BoxArea::Border).y == doctest::Approx(anchorBottom + 4.f).epsilon(0.01));
+    CHECK(panel->GetBox().GetSize(Rml::BoxArea::Border).x >= 160.f);
+    CHECK(kit.focused()->GetId() == "tm-menu-item-2");
+
+    // Down wraps to the first, skipping the disabled one going up
+    kit.key(Rml::Input::KI_DOWN);
+    CHECK(kit.focused()->GetId() == "tm-menu-item-3");
+    kit.key(Rml::Input::KI_DOWN);
+    CHECK(kit.focused()->GetId() == "tm-menu-item-0");
+    kit.key(Rml::Input::KI_DOWN);
+    CHECK(kit.focused()->GetId() == "tm-menu-item-2");
+    kit.key(Rml::Input::KI_UP);
+    kit.key(Rml::Input::KI_UP);
+    CHECK(kit.focused()->GetId() == "tm-menu-item-3");
+    CHECK(kit.focused()->IsPseudoClassSet("focus-visible"));
+
+    // Enter picks it, closes the menu and gives focus back with the ring
+    kit.key(Rml::Input::KI_RETURN);
+    CHECK(picked == "delete");
+    CHECK_FALSE(menu.isOpen());
+    kit.update();
+    CHECK(kit.visibleDocuments() == 1);
+    CHECK(kit.focused() == anchor);
+    CHECK(anchor->IsPseudoClassSet("focus-visible"));
+    CHECK(dismissed == 0);
+
+    // Escape closes without picking
+    picked.clear();
+    menu = open();
+    kit.update();
+    kit.key(Rml::Input::KI_ESCAPE);
+    CHECK_FALSE(menu.isOpen());
+    CHECK(picked.empty());
+    CHECK(dismissed == 1);
+
+    // A press outside closes it, and doesn't reach the button underneath
+    int firstClicks = 0;
+    tmui::onClick(kit.byId("first"), [&] { ++firstClicks; });
+    menu = open();
+    kit.update();
+    kit.click(kit.byId("first"));
+    CHECK_FALSE(menu.isOpen());
+    CHECK(firstClicks == 0);
+    CHECK(dismissed == 2);
+    kit.update();
+
+    // Mouse: opened after a click, the focused item has no ring; clicking a disabled item does nothing, clicking an
+    // item picks it
+    menu = open();
+    kit.update();
+    CHECK(kit.focused()->GetId() == "tm-menu-item-2");
+    CHECK_FALSE(kit.focused()->IsPseudoClassSet("focus-visible"));
+    kit.click(menu.document()->GetElementById("tm-menu-item-1"));
+    CHECK(menu.isOpen());
+    kit.click(menu.document()->GetElementById("tm-menu-item-0"));
+    CHECK(picked == "rename");
+    CHECK_FALSE(menu.isOpen());
+    kit.update();
+    CHECK_FALSE(anchor->IsPseudoClassSet("focus-visible"));
+
+    // Touch: tap to open (through a button) and tap an item
+    tmui::onClick(anchor, [&] { open(); });
+    kit.tap(anchor);
+    REQUIRE(kit.visibleDocuments() == 2);
+    Rml::ElementDocument* top = kit.context->GetDocument(kit.context->GetNumDocuments() - 1);
+    kit.tap(top->GetElementById("tm-menu-item-2"));
+    CHECK(picked == "ready");
+    kit.update();
+    CHECK(kit.visibleDocuments() == 1);
+}
+
+TEST_CASE("menu: opens above its anchor when there's no room below")
+{
+    Kit kit;
+    Rml::Element* anchor = kit.byId("first");
+    anchor->GetParentNode()->SetProperty("margin-top", "560px");
+    kit.update();
+    tmui::Overlay menu = tmui::openMenu(anchor, {{.text = "One"}, {.text = "Two"}, {.text = "Three"}});
+    kit.update();
+    REQUIRE(menu.panel());
+    const float panelBottom = menu.panel()->GetAbsoluteOffset(Rml::BoxArea::Border).y + menu.panel()->GetBox().GetSize(Rml::BoxArea::Border).y;
+    CHECK(panelBottom <= anchor->GetAbsoluteOffset(Rml::BoxArea::Border).y);
+}
+
+TEST_CASE("dialog: modal, themed, Tab stays inside, scrim and Escape close it")
+{
+    Kit kit;
+    int firstClicks = 0, dismissed = 0, confirmed = 0;
+    tmui::onClick(kit.byId("first"), [&] { ++firstClicks; });
+
+    kit.click(kit.byId("third"));
+    tmui::Dialog dialog = tmui::confirm(kit.context,
+        {.title = "Delete ticket 1042?", .message = "This can't be undone.", .confirmText = "Delete", .destructive = true},
+        [&] { ++confirmed; });
+    kit.update();
+    REQUIRE(dialog.isOpen());
+    Rml::ElementDocument* layer = dialog.overlay().document();
+
+    // The theme followed it: the overlay's body has the palette's colors and classes
+    CHECK(layer->IsClassSet("tm-dark"));
+    CHECK(layer->GetProperty("--tm-scrim") != nullptr);
+    CHECK(layer->IsClassSet("tm-wide"));
+
+    // Clicking what's underneath does nothing; the scrim is in the way
+    Rml::Element* actions = dialog.actions();
+    REQUIRE(actions->GetNumChildren() == 2);
+    Rml::Element* cancel = actions->GetChild(0);
+    Rml::Element* remove = actions->GetChild(1);
+    CHECK(remove->GetAttribute<Rml::String>("variant", "") == "danger");
+
+    // Tab goes cancel, delete, then back to cancel: focus stays in the dialog
+    kit.key(Rml::Input::KI_TAB);
+    CHECK(kit.focused() == cancel);
+    kit.key(Rml::Input::KI_TAB);
+    CHECK(kit.focused() == remove);
+    kit.key(Rml::Input::KI_TAB);
+    CHECK(kit.focused()->GetOwnerDocument() == layer);
+
+    // Enter on Delete confirms and closes; focus returns to the button that had it
+    while (kit.focused() != remove)
+        kit.key(Rml::Input::KI_TAB);
+    kit.key(Rml::Input::KI_RETURN);
+    CHECK(confirmed == 1);
+    CHECK_FALSE(dialog.isOpen());
+    kit.update();
+    CHECK(kit.focused() == kit.byId("third"));
+
+    // A click on the scrim closes a dialog that allows it, and doesn't click the button under it
+    dialog = tmui::Dialog::open(kit.context, {.title = "Notes", .onDismiss = [&] { ++dismissed; }});
+    kit.update();
+    kit.click(kit.byId("first"));
+    CHECK_FALSE(dialog.isOpen());
+    CHECK(firstClicks == 0);
+    CHECK(dismissed == 1);
+    kit.update();
+
+    // ...and not one with dismissOnOutsideClick off; Escape still closes it
+    dialog = tmui::Dialog::open(kit.context, {.title = "Rename", .dismissOnOutsideClick = false, .onDismiss = [&] { ++dismissed; }});
+    kit.update();
+    kit.clickAt({5.f, 5.f});
+    CHECK(dialog.isOpen());
+    kit.key(Rml::Input::KI_ESCAPE);
+    CHECK_FALSE(dialog.isOpen());
+    CHECK(dismissed == 2);
+    kit.update();
+
+    // Touch: tap Cancel
+    dialog = tmui::confirm(kit.context, {.title = "Sure?"}, [&] { ++confirmed; });
+    kit.update();
+    kit.tap(dialog.actions()->GetChild(0));
+    CHECK_FALSE(dialog.isOpen());
+    CHECK(confirmed == 1);
+}
+
+TEST_CASE("size class: documents get tm-wide or tm-compact, later ones too")
+{
+    Kit kit;
+    CHECK(kit.document->IsClassSet("tm-wide"));
+    tmui::setSizeClass(kit.context, tmui::SizeClass::Compact);
+    CHECK(kit.document->IsClassSet("tm-compact"));
+    CHECK_FALSE(kit.document->IsClassSet("tm-wide"));
+    tmui::Dialog dialog = tmui::Dialog::open(kit.context, {.title = "Later"});
+    CHECK(dialog.overlay().document()->IsClassSet("tm-compact"));
+}
+
+TEST_CASE("escapeRml keeps text as written")
+{
+    CHECK(tmui::escapeRml("Tom & Jerry <3 \"quoted\"") == "Tom &amp; Jerry &lt;3 &quot;quoted&quot;");
+}
+
+// --- Phase 3a: buttons, badges, messages, surfaces ---
+
+namespace {
+
+/** Loads [body] as a second screen with the kit's stylesheets, over the button screen */
+Rml::ElementDocument* screen(Kit& kit, const std::string& body)
+{
+    const std::string rml = R"(<rml><head>
+        <link type="text/rcss" href="tm://rcss/tm-tokens.rcss"/>
+        <link type="text/rcss" href="tm://rcss/tm-base.rcss"/>
+        <link type="text/rcss" href="tm://rcss/tm-components.rcss"/>
+    </head><body>)" + body + "</body></rml>";
+    Rml::ElementDocument* document = kit.context->LoadDocumentFromMemory(rml, "tm://screen.rml");
+    REQUIRE(document);
+    document->Show();
+    kit.update();
+    return document;
+}
+
+int countClass(Rml::Element* element, const char* cls)
+{
+    int count = 0;
+    for (int i = 0; i < element->GetNumChildren(); ++i)
+        count += element->GetChild(i)->IsClassSet(cls) ? 1 : 0;
+    return count;
+}
+
+Rml::String src(Rml::Element* element) { return element ? element->GetAttribute<Rml::String>("src", "") : ""; }
+
+} // namespace
+
+TEST_CASE("tm-button: trailing icon, and loading swaps the icon for a spinner and ignores clicks")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<tm-button id="b" icon="printer" trailing-icon="chevron-down">Print</tm-button>)");
+    Rml::Element* b = doc->GetElementById("b");
+    CHECK(countClass(b, "tm-tint") == 1);
+    CHECK(src(b->GetChild(1)) == "tm://icons/printer.svg");
+    CHECK(b->GetLastChild()->IsClassSet("tm-trailing"));
+    CHECK(b->IsClassSet("tm-has-trailing"));
+
+    int clicks = 0;
+    tmui::Button button(b);
+    button.onClick([&] { ++clicks; });
+    button.setLoading(true);
+    kit.update();
+    CHECK(b->GetChild(1)->IsClassSet("tm-spinner"));
+    CHECK(countClass(b, "tm-tint") == 1); // built again, not added to
+    CHECK(countClass(b, "tm-icon") == 1); // just the trailing one
+    kit.click(b);
+    CHECK(clicks == 0);
+
+    button.setLoading(false).setText("Print again");
+    kit.update();
+    CHECK(src(b->GetChild(1)) == "tm://icons/printer.svg");
+    CHECK(b->GetInnerRML().find("Print again") != std::string::npos);
+    kit.click(b);
+    CHECK(clicks == 1);
+}
+
+TEST_CASE("tm-icon-button is square, ghost by default; ButtonRow puts a ghost cancel before confirm")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<div id="row"/>)");
+    Rml::Element* row = doc->GetElementById("row");
+    int clicks = 0;
+    tmui::IconButton edit(row, "edit-2", "Edit");
+    edit.onClick([&] { ++clicks; });
+    kit.update();
+    const Rml::Vector2f size = edit.element()->GetBox().GetSize(Rml::BoxArea::Border);
+    CHECK(size.x == doctest::Approx(size.y));
+    CHECK(size.y == doctest::Approx(40.f));
+    CHECK(edit.element()->GetProperty("background-color")->Get<Rml::Colourb>().alpha == 0);
+    kit.click(edit.element());
+    CHECK(clicks == 1);
+
+    int confirmed = 0, cancelled = 0;
+    tmui::ButtonRow buttons(row, {.confirmText = "Delete ticket", .confirmVariant = tmui::Variant::Danger, .confirmEnabled = false},
+        [&] { ++confirmed; }, [&] { ++cancelled; });
+    kit.update();
+    REQUIRE(buttons.row->GetNumChildren() == 2);
+    CHECK(buttons.row->GetChild(0) == buttons.cancel.element());
+    CHECK(buttons.cancel.element()->GetAttribute<Rml::String>("variant", "") == "ghost");
+    CHECK(buttons.confirm.element()->GetAttribute<Rml::String>("variant", "") == "danger");
+    kit.click(buttons.confirm.element());
+    CHECK(confirmed == 0);
+    buttons.confirm.setDisabled(false);
+    kit.update();
+    kit.click(buttons.confirm.element());
+    kit.click(buttons.cancel.element());
+    CHECK(confirmed == 1);
+    CHECK(cancelled == 1);
+}
+
+TEST_CASE("tm-badge and tm-dot take their colors from the tone")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(
+        <tm-badge id="soft" tone="success">Done</tm-badge>
+        <tm-badge id="solid" tone="success" solid="true">Done</tm-badge>
+        <tm-badge id="plain" dot="false">Admin</tm-badge>
+        <tm-dot id="dot" tone="danger"/>)");
+    const tmui::Palette& palette = tmui::Theme().palette();
+    auto colour = [](Rml::Element* e, const char* property) { return e->GetProperty(property)->Get<Rml::Colourb>(); };
+    auto same = [](Rml::Colourb a, const tmui::Color& b) { return a.red == b.r && a.green == b.g && a.blue == b.b && a.alpha == b.a; };
+
+    Rml::Element* soft = doc->GetElementById("soft");
+    CHECK(countClass(soft, "tm-dot") == 1);
+    CHECK(soft->GetBox().GetSize(Rml::BoxArea::Border).y == doctest::Approx(22.f));
+    const tmui::Tone& success = palette.dark.success;
+    CHECK(same(colour(soft, "background-color"), success.soft));
+    CHECK(same(colour(soft, "color"), success.color));
+    CHECK(same(colour(doc->GetElementById("solid"), "background-color"), success.color));
+    CHECK(same(colour(doc->GetElementById("solid"), "color"), success.on));
+    CHECK(countClass(doc->GetElementById("plain"), "tm-dot") == 0);
+    CHECK(same(colour(doc->GetElementById("dot"), "background-color"), palette.dark.danger.color));
+
+    tmui::Badge made(doc->GetElementById("plain")->GetParentNode(), "Overdue", {.tone = tmui::ToneName::Danger, .dot = false});
+    made.setAttribute("dot", "true");
+    kit.update();
+    CHECK(countClass(made.element(), "tm-dot") == 1);
+    CHECK(made.element()->GetInnerRML().find("Overdue") != std::string::npos);
+}
+
+TEST_CASE("tm-notice: the kind picks the icon; a title goes above the text")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<div id="box"/>)");
+    tmui::Notice notice(doc->GetElementById("box"), "Check the address.", tmui::NoticeKind::Error, "Couldn't connect");
+    kit.update();
+    Rml::Element* n = notice.element();
+    CHECK(src(n->GetChild(0)) == "tm://icons/alert-circle.svg");
+    CHECK(n->GetChild(1)->IsClassSet("tm-notice-title"));
+    CHECK(n->IsClassSet("tm-has-title"));
+
+    notice.setKind(tmui::NoticeKind::Success).setTitle("").setText("Saved.");
+    kit.update();
+    CHECK(src(n->GetChild(0)) == "tm://icons/check-circle.svg");
+    CHECK(countClass(n, "tm-notice-title") == 0);
+    CHECK_FALSE(n->IsClassSet("tm-has-title"));
+    CHECK(n->GetInnerRML().find("Saved.") != std::string::npos);
+    CHECK(n->GetInnerRML().find("Check the address") == std::string::npos);
+}
+
+TEST_CASE("tm-empty-state: only its button runs the action")
+{
+    Kit kit;
+    int actions = 0, handled = 0;
+    tmui::onAction(kit.context, "add", [&](Rml::Element&) { ++actions; });
+    Rml::ElementDocument* doc = screen(kit,
+        R"(<tm-empty-state id="e" icon="inbox" title="Nothing here yet" message="New ones show up here." action-text="Add one" action="add"/>
+           <div id="box"/>)");
+    Rml::Element* e = doc->GetElementById("e");
+    Rml::ElementList buttons;
+    e->GetElementsByTagName(buttons, "tm-button");
+    REQUIRE(buttons.size() == 1);
+    Rml::ElementList titles;
+    e->GetElementsByClassName(titles, "tm-empty-title");
+    REQUIRE(titles.size() == 1);
+
+    kit.click(titles[0]);
+    CHECK(actions == 0);
+    kit.click(buttons[0]);
+    CHECK(actions == 1);
+
+    tmui::EmptyState made(doc->GetElementById("box"), {.title = "No tickets", .actionText = "New ticket"}, [&] { ++handled; });
+    kit.update();
+    buttons.clear();
+    made.element()->GetElementsByTagName(buttons, "tm-button");
+    REQUIRE(buttons.size() == 1);
+    kit.click(buttons[0]);
+    CHECK(handled == 1);
+}
+
+TEST_CASE("tm-progress fills to its value, or runs without one; tm-loading has a spinner")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<div id="box" style="width: 200dp;"/>)");
+    Rml::Element* box = doc->GetElementById("box");
+    tmui::ProgressBar bar(box, 0.25f);
+    kit.update();
+    Rml::Element* fill = bar.element()->GetChild(0);
+    CHECK(fill->GetBox().GetSize(Rml::BoxArea::Border).x == doctest::Approx(50.f));
+    CHECK(bar.element()->GetBox().GetSize(Rml::BoxArea::Border).y == doctest::Approx(3.f));
+    CHECK_FALSE(bar.element()->IsClassSet("tm-indeterminate"));
+    bar.setProgress(std::nullopt);
+    kit.update();
+    CHECK(bar.element()->IsClassSet("tm-indeterminate"));
+    CHECK(bar.element()->GetNumChildren() == 1);
+
+    Rml::Element* loading = tmui::addLoading(box, "Loading");
+    kit.update();
+    Rml::ElementList spinners;
+    loading->GetElementsByClassName(spinners, "tm-spinner");
+    CHECK(spinners.size() == 1);
+    CHECK(loading->GetInnerRML().find("Loading") != std::string::npos);
+}
+
+TEST_CASE("surfaces: levels, glass, dividers, and clickable surfaces")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<div id="box"/>)");
+    Rml::Element* box = doc->GetElementById("box");
+    int clicks = 0;
+    Rml::Element* card = tmui::addSurface(box, {.level = tmui::SurfaceLevel::Raised, .onClick = [&] { ++clicks; }});
+    card->SetProperty("height", "40dp");
+    Rml::Element* well = tmui::addSurface(box, {.level = tmui::SurfaceLevel::Sunken, .border = false});
+    Rml::Element* glass = tmui::addGlass(box);
+    Rml::Element* line = tmui::addDivider(box);
+    kit.update();
+    CHECK(card->IsClassSet("tm-raised"));
+    CHECK(card->IsClassSet("tm-clickable"));
+    CHECK(card->GetChild(0)->IsClassSet("tm-tint"));
+    CHECK(well->IsClassSet("tm-sunken"));
+    CHECK(glass->GetChild(0)->IsClassSet("tm-noise"));
+    CHECK(line->IsClassSet("tm-divider"));
+    kit.click(card);
+    CHECK(clicks == 1);
+}
+
+// --- Phase 3b: fields, search, choosing ---
+
+TEST_CASE("passwordStrength: strong needs eight with upper, lower, number and symbol (PasswordStrengthTest)")
+{
+    using tmui::PasswordStrength;
+    CHECK(tmui::passwordStrength("Bench#2026") == PasswordStrength::Strong);
+    CHECK(tmui::passwordStrength("Bn#2026") == PasswordStrength::Weak);
+    CHECK(tmui::passwordStrength("bench#2026") == PasswordStrength::Weak);
+    CHECK(tmui::passwordStrength("BENCH#2026") == PasswordStrength::Weak);
+    CHECK(tmui::passwordStrength("Bench#Shop") == PasswordStrength::Weak);
+    CHECK(tmui::passwordStrength("Bench2026x") == PasswordStrength::Weak);
+    CHECK(tmui::passwordStrength("") == PasswordStrength::Weak);
+}
+
+TEST_CASE("highlightMatch: every match is bold in its original case; no match or no query leaves it alone (HighlightMatchTest)")
+{
+    using Ranges = std::vector<std::pair<std::size_t, std::size_t>>;
+    CHECK(tmui::findMatches("Dana Dane", "dan") == Ranges{{0, 3}, {5, 8}});
+    CHECK(tmui::highlightMatch("Dana Dane", "dan") ==
+          "<span class=\"tm-match\">Dan</span>a <span class=\"tm-match\">Dan</span>e");
+    CHECK(tmui::findMatches("Dana", "zz").empty());
+    CHECK(tmui::findMatches("Dana", " ").empty());
+    CHECK(tmui::highlightMatch("Dana", "") == "Dana");
+    CHECK(tmui::highlightMatch("Tom & Jerry", "jer") == "Tom &amp; <span class=\"tm-match\">Jer</span>ry");
+}
+
+TEST_CASE("tm-field: typing follows into value=, focus draws the border, errors replace the help")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<tm-field id="f" label="Email" supporting="Receipts go here" placeholder="you@example.com"/>)");
+    tmui::TextField field(doc->GetElementById("f"));
+    REQUIRE(field.input());
+    std::vector<std::string> changes;
+    std::string submitted;
+    field.onChange([&](const std::string& value) { changes.push_back(value); });
+    field.onSubmit([&](const std::string& value) { submitted = value; });
+
+    CHECK(field.element()->GetBox().GetSize(Rml::BoxArea::Border).y > 40.f); // label + well + help
+    Rml::ElementList wells;
+    field.element()->GetElementsByClassName(wells, "tm-field-well");
+    REQUIRE(wells.size() == 1);
+    CHECK(wells[0]->GetBox().GetSize(Rml::BoxArea::Border).y == doctest::Approx(40.f));
+
+    kit.click(wells[0]); // the padding, not the input: still puts the caret in
+    CHECK(kit.focused() == field.input());
+    CHECK(field.element()->IsClassSet("tm-focused"));
+    kit.context->ProcessTextInput("dana");
+    kit.update();
+    CHECK(field.value() == "dana");
+    CHECK_FALSE(changes.empty());
+    CHECK(changes.back() == "dana");
+    kit.key(Rml::Input::KI_RETURN);
+    CHECK(submitted == "dana");
+
+    field.setError("Not an email address");
+    kit.update();
+    CHECK(field.element()->IsClassSet("tm-error"));
+    CHECK(field.element()->GetInnerRML().find("Not an email address") != std::string::npos);
+    CHECK(field.element()->GetInnerRML().find("Receipts go here") == std::string::npos);
+    field.setError("").setValue("set from code");
+    kit.update();
+    CHECK(field.input()->GetAttribute<Rml::String>("value", "") == "set from code");
+    CHECK(field.input() == kit.focused()); // syncing attributes doesn't rebuild the input
+
+    kit.clickAt({790.f, 590.f});
+    CHECK_FALSE(field.element()->IsClassSet("tm-focused"));
+    field.setDisabled(true);
+    kit.update();
+    CHECK(field.input()->HasAttribute("disabled"));
+}
+
+TEST_CASE("password field: the eye shows it, the meter follows the strength; search clears and shows loading")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<div id="box"/>)");
+    Rml::Element* box = doc->GetElementById("box");
+    tmui::PasswordField password(box, {.value = "bench", .showStrength = true});
+    std::vector<bool> strengths;
+    password.onStrengthChange([&](bool strong) { strengths.push_back(strong); });
+    kit.update();
+    REQUIRE(password.input());
+    CHECK(password.input()->GetAttribute<Rml::String>("type", "") == "password");
+    Rml::ElementList buttons;
+    password.element()->GetElementsByTagName(buttons, "tm-icon-button");
+    REQUIRE(buttons.size() == 1);
+    kit.click(buttons[0]);
+    CHECK(password.input()->GetAttribute<Rml::String>("type", "") == "text");
+    CHECK(buttons[0]->GetAttribute<Rml::String>("icon", "") == "eye-off");
+    CHECK(strengths == std::vector<bool>{false});
+
+    Rml::ElementList meters;
+    password.element()->GetElementsByClassName(meters, "tm-strength");
+    REQUIRE(meters.size() == 1);
+    CHECK_FALSE(meters[0]->IsClassSet("tm-strong"));
+    CHECK(kit.focused() == password.input()); // the eye hands focus back to the field
+    kit.key(Rml::Input::KI_END);
+    kit.context->ProcessTextInput("#2026B");
+    kit.update();
+    CHECK(password.value() == "bench#2026B");
+    CHECK(meters[0]->IsClassSet("tm-strong"));
+    CHECK(strengths == std::vector<bool>{false, true});
+
+    tmui::SearchField search(box, {.query = "dana"});
+    std::string last = "unset";
+    search.onChange([&](const std::string& value) { last = value; });
+    kit.update();
+    buttons.clear();
+    search.element()->GetElementsByTagName(buttons, "tm-icon-button");
+    REQUIRE(buttons.size() == 1);
+    CHECK(buttons[0]->GetProperty("display")->Get<Rml::Style::Display>() != Rml::Style::Display::None);
+    kit.click(buttons[0]);
+    CHECK(search.value().empty());
+    CHECK(last.empty());
+    CHECK(buttons[0]->GetProperty("display")->Get<Rml::Style::Display>() == Rml::Style::Display::None);
+    CHECK(kit.focused() == search.input());
+
+    search.setLoading(true);
+    search.setValue("busy");
+    kit.update();
+    Rml::ElementList spinners;
+    search.element()->GetElementsByClassName(spinners, "tm-spinner");
+    REQUIRE(spinners.size() == 1);
+    CHECK(spinners[0]->GetProperty("display")->Get<Rml::Style::Display>() != Rml::Style::Display::None);
+    CHECK(buttons[0]->GetProperty("display")->Get<Rml::Style::Display>() == Rml::Style::Display::None);
+}
+
+TEST_CASE("tm-dropdown: shows the pick or the placeholder, opens a menu as wide as itself, picks by keyboard")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(
+        <div style="width: 300dp;"><tm-dropdown id="d" label="State">
+            <tm-option value="open" tone="accent">Open</tm-option>
+            <tm-option value="done" tone="success">Done &amp; dusted</tm-option>
+        </tm-dropdown></div>)");
+    tmui::Dropdown dropdown(doc->GetElementById("d"));
+    std::vector<std::string> picks;
+    dropdown.onSelect([&](const std::string& value) { picks.push_back(value); });
+    CHECK(dropdown.element()->GetInnerRML().find("Choose one") != std::string::npos);
+
+    Rml::ElementList wells;
+    dropdown.element()->GetElementsByClassName(wells, "tm-field-well");
+    REQUIRE(wells.size() == 1);
+    kit.click(wells[0]);
+    CHECK(dropdown.element()->IsClassSet("tm-open"));
+    Rml::ElementDocument* menu = kit.context->GetDocument(kit.context->GetNumDocuments() - 1);
+    REQUIRE(menu != doc);
+    Rml::ElementList panels;
+    menu->GetElementsByClassName(panels, "tm-menu");
+    REQUIRE(panels.size() == 1);
+    CHECK(panels[0]->GetBox().GetSize(Rml::BoxArea::Border).x >= 299.f);
+    CHECK(menu->GetInnerRML().find("Done &amp; dusted") != std::string::npos); // decoded, then escaped once
+
+    kit.key(Rml::Input::KI_DOWN);
+    kit.key(Rml::Input::KI_RETURN);
+    kit.update();
+    CHECK(picks == std::vector<std::string>{"done"});
+    CHECK(dropdown.value() == "done");
+    CHECK_FALSE(dropdown.element()->IsClassSet("tm-open"));
+    CHECK(dropdown.element()->GetInnerRML().find("Done &amp; dusted") != std::string::npos);
+    Rml::ElementList dots;
+    wells[0]->GetElementsByTagName(dots, "tm-dot");
+    REQUIRE(dots.size() == 1);
+    CHECK(dots[0]->GetAttribute<Rml::String>("tone", "") == "success");
+
+    dropdown.setDisabled(true);
+    kit.update();
+    kit.click(wells[0]);
+    CHECK_FALSE(dropdown.element()->IsClassSet("tm-open"));
+}
+
+TEST_CASE("tm-segmented: picks by click, and turns into a dropdown when there's no room")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<div id="box" style="width: 500dp;"/>)");
+    Rml::Element* box = doc->GetElementById("box");
+    tmui::Segmented segmented(box, {{"queue", "Queue"}, {"ready", "Ready"}, {"all", "All"}}, "queue");
+    std::vector<std::string> picks;
+    segmented.onSelect([&](const std::string& value) { picks.push_back(value); });
+    kit.update();
+    kit.update();
+    Rml::ElementList segments;
+    segmented.element()->GetElementsByClassName(segments, "tm-segment");
+    REQUIRE(segments.size() == 3);
+    CHECK(segments[0]->IsClassSet("tm-selected"));
+    CHECK_FALSE(segmented.element()->IsClassSet("tm-collapsed"));
+    kit.click(segments[1]);
+    CHECK(picks == std::vector<std::string>{"ready"});
+    CHECK(segments[1]->IsClassSet("tm-selected"));
+    CHECK_FALSE(segments[0]->IsClassSet("tm-selected"));
+
+    box->SetProperty("width", "80dp");
+    kit.update();
+    kit.update();
+    CHECK(segmented.element()->IsClassSet("tm-collapsed"));
+    Rml::ElementList inner;
+    segmented.element()->GetElementsByTagName(inner, "tm-dropdown");
+    REQUIRE(inner.size() == 1);
+    CHECK(inner[0]->GetAttribute<Rml::String>("value", "") == "ready");
+    tmui::Dropdown(inner[0]).open();
+    kit.update();
+    kit.key(Rml::Input::KI_DOWN);
+    kit.key(Rml::Input::KI_RETURN);
+    CHECK(picks == std::vector<std::string>{"ready", "all"}); // once, from the segmented control
+    CHECK(segmented.value() == "all");
+
+    box->SetProperty("width", "500dp");
+    kit.update();
+    kit.update();
+    CHECK_FALSE(segmented.element()->IsClassSet("tm-collapsed"));
+}
+
+TEST_CASE("toggles: switch, checkbox, chip flip; radios in a group pick one; disabled ones don't move")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(
+        <tm-switch id="s"/> <tm-checkbox id="c" checked="true">Charge tax</tm-checkbox> <tm-chip id="chip" icon="user">Mine</tm-chip>
+        <tm-checkbox id="off" disabled="disabled">Disabled</tm-checkbox>
+        <div id="radios"/>)");
+    std::vector<bool> flips;
+    tmui::Switch sw(doc->GetElementById("s"));
+    sw.onChange([&](bool on) { flips.push_back(on); });
+    kit.click(sw.element());
+    CHECK(sw.checked());
+    CHECK(sw.element()->IsClassSet("tm-checked"));
+    CHECK(kit.focused() == sw.element()); // not the thumb that was under the pointer
+    kit.key(Rml::Input::KI_SPACE); // focused by the click
+    CHECK_FALSE(sw.checked());
+    CHECK(flips == std::vector<bool>{true, false});
+
+    tmui::Checkbox box(doc->GetElementById("c"));
+    CHECK(box.element()->IsClassSet("tm-checked"));
+    kit.click(box.element());
+    CHECK_FALSE(box.checked());
+    tmui::FilterChip chip(doc->GetElementById("chip"));
+    CHECK(chip.element()->GetChild(1)->IsClassSet("tm-chip-icon"));
+    kit.click(chip.element());
+    CHECK(chip.checked());
+    tmui::Checkbox off(doc->GetElementById("off"));
+    kit.click(off.element());
+    CHECK_FALSE(off.checked());
+
+    Rml::Element* radios = doc->GetElementById("radios");
+    tmui::Radio card(radios, "pay", "card", "Card", true);
+    tmui::Radio cash(radios, "pay", "cash", "Cash");
+    tmui::Radio other(radios, "elsewhere", "x", "Other group", true);
+    std::vector<bool> cashChanges;
+    cash.onChange([&](bool on) { cashChanges.push_back(on); });
+    kit.update();
+    kit.click(cash.element());
+    CHECK(cash.checked());
+    CHECK_FALSE(card.checked());
+    CHECK(other.checked());
+    kit.click(cash.element()); // already picked
+    CHECK(cash.checked());
+    CHECK(cashChanges == std::vector<bool>{true});
+}
+

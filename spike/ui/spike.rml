@@ -1,0 +1,191 @@
+<rml>
+<head>
+    <title>Tm-UI-Kit-Cpp spike</title>
+    <link type="text/rcss" href="tm://rcss/tm-tokens.rcss"/>
+    <link type="text/rcss" href="tm://rcss/tm-base.rcss"/>
+    <link type="text/rcss" href="tm://rcss/tm-components.rcss"/>
+    <link type="text/rcss" href="kit.rcss"/>
+    <style>
+        /* Layout like TmWideShell: a glass rail beside the screen, 8dp around and between */
+        #shell { display: flex; flex-direction: row; gap: var(--tm-space-sm); width: 100%; height: 100%; padding: var(--tm-space-sm); }
+
+        #rail {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: var(--tm-space-xs);
+            width: 64dp;
+            padding: var(--tm-space-md) 0;
+        }
+        #rail button.icon-only { width: 44dp; height: 44dp; }
+        #rail button.selected { background-color: var(--tm-accent-soft); }
+        #rail button.selected .icon { image-color: var(--tm-accent); }
+        #rail .spacer { flex: 1; }
+
+        #screen { position: relative; flex: 1; height: 100%; }
+
+        /* The list scrolls under the glass header, which blurs it */
+        #scroller {
+            position: absolute;
+            top: 0; right: 0; bottom: 0; left: 0;
+            overflow-y: auto;
+            padding: 128dp var(--tm-space-lg) var(--tm-space-lg) var(--tm-space-lg);
+        }
+
+        #header {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            padding: var(--tm-space-md) var(--tm-space-lg);
+        }
+        #header .top { display: flex; flex-direction: row; align-items: center; gap: var(--tm-space-sm); }
+        #header .grow { flex: 1; }
+        #pickers { display: flex; flex-direction: row; flex-wrap: wrap; gap: var(--tm-space-sm); margin-top: var(--tm-space-sm); }
+
+        .card { padding: var(--tm-space-lg); margin-bottom: var(--tm-space-md); }
+        .card h2 { margin-bottom: var(--tm-space-xs); }
+        .row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--tm-space-sm); margin-top: var(--tm-space-md); }
+        .two { display: flex; flex-direction: row; gap: var(--tm-space-md); margin-top: var(--tm-space-md); }
+        .two > .field { flex: 1; }
+        .type-row { display: flex; flex-direction: row; align-items: baseline; gap: var(--tm-space-lg); }
+        .type-row .name { width: 120dp; flex-shrink: 0; }
+
+        .ticket { display: flex; flex-direction: row; align-items: center; gap: var(--tm-space-md); padding: var(--tm-space-md) var(--tm-space-lg); margin-bottom: var(--tm-space-sm); }
+        .ticket .grow { flex: 1; }
+        .stat { flex: 1; padding: var(--tm-space-lg); }
+    </style>
+</head>
+<body>
+<div id="shell">
+    <nav id="rail" class="tm-glass">
+        <div class="tm-noise"/>
+        <button class="icon-only tm-clickable"><div class="tm-tint"/><svg class="icon" src="tm://icons/sidebar.svg"/></button>
+        <button class="icon-only tm-clickable selected"><div class="tm-tint"/><svg class="icon" src="tm://icons/home.svg"/></button>
+        <button class="icon-only tm-clickable"><div class="tm-tint"/><svg class="icon" src="tm://icons/inbox.svg"/></button>
+        <button class="icon-only tm-clickable"><div class="tm-tint"/><svg class="icon" src="tm://icons/bell.svg"/></button>
+        <div class="spacer"/>
+        <button class="icon-only tm-clickable"><div class="tm-tint"/><svg class="icon" src="tm://icons/settings.svg"/></button>
+    </nav>
+
+    <main id="screen">
+        <div id="scroller">
+            <div class="two" style="margin-top: 0; margin-bottom: var(--tm-space-md);">
+                <div class="tm-surface stat">
+                    <p class="tm-caption tm-muted">Open tickets</p>
+                    <p class="tm-numeric-hero">128</p>
+                </div>
+                <div class="tm-surface stat">
+                    <p class="tm-caption tm-muted">Change due</p>
+                    <p class="tm-numeric-hero">$4.75</p>
+                </div>
+            </div>
+
+            <div class="tm-surface card">
+                <h2 class="tm-subtitle">Palette</h2>
+                <p class="tm-body tm-muted">Every color comes from the picked palette and mode.</p>
+                <div class="swatches">
+                    <div class="swatch"><div class="chip" style="background-color: var(--tm-background);"/><p class="tm-caption tm-muted">Background</p></div>
+                    <div class="swatch"><div class="chip" style="background-color: var(--tm-surface);"/><p class="tm-caption tm-muted">Surface</p></div>
+                    <div class="swatch"><div class="chip" style="background-color: var(--tm-surface-raised);"/><p class="tm-caption tm-muted">Raised</p></div>
+                    <div class="swatch"><div class="chip" style="background-color: var(--tm-surface-sunken);"/><p class="tm-caption tm-muted">Sunken</p></div>
+                    <div class="swatch"><div class="chip" style="background-color: var(--tm-glass);"/><p class="tm-caption tm-muted">Glass</p></div>
+                    <div class="swatch"><div class="chip" style="background-color: var(--tm-accent);"/><p class="tm-caption tm-muted">Accent</p></div>
+                    <div class="swatch"><div class="chip" style="background-color: var(--tm-success);"/><p class="tm-caption tm-muted">Success</p></div>
+                    <div class="swatch"><div class="chip" style="background-color: var(--tm-warning);"/><p class="tm-caption tm-muted">Warning</p></div>
+                    <div class="swatch"><div class="chip" style="background-color: var(--tm-danger);"/><p class="tm-caption tm-muted">Danger</p></div>
+                    <div class="swatch"><div class="chip" style="background-color: var(--tm-neutral);"/><p class="tm-caption tm-muted">Neutral</p></div>
+                </div>
+                <div class="row">
+                    <span class="badge accent">Open</span>
+                    <span class="badge success">Ready</span>
+                    <span class="badge warning">Waiting on parts</span>
+                    <span class="badge danger">Overdue</span>
+                    <span class="badge neutral">Archived</span>
+                </div>
+            </div>
+
+            <div class="tm-surface card">
+                <h2 class="tm-subtitle">Type scale</h2>
+                <p class="tm-body tm-muted">Text in the picked font, numbers always in JetBrains Mono.</p>
+                <div class="type-row"><span class="name tm-caption tm-faint">display 28</span><span class="tm-display">Ticket 1042</span></div>
+                <div class="type-row"><span class="name tm-caption tm-faint">title 20</span><span class="tm-title">Brake pads and rotors</span></div>
+                <div class="type-row"><span class="name tm-caption tm-faint">subtitle 16</span><span class="tm-subtitle">Customer details</span></div>
+                <div class="type-row"><span class="name tm-caption tm-faint">body large 16</span><span class="tm-body-large">The quick brown fox jumps over the lazy dog</span></div>
+                <div class="type-row"><span class="name tm-caption tm-faint">body 14</span><span class="tm-body">Il1 O0 rn m: letters that are easy to mix up</span></div>
+                <div class="type-row"><span class="name tm-caption tm-faint">label 14</span><span class="tm-label">Save customer</span></div>
+                <div class="type-row"><span class="name tm-caption tm-faint">caption 12</span><span class="tm-caption">Booked 9:15, bay 2</span></div>
+                <div class="type-row"><span class="name tm-caption tm-faint">numeric 14</span><span class="tm-numeric">SKU 4471-0098  $1,284.50</span></div>
+                <div class="type-row"><span class="name tm-caption tm-faint">numeric large 20</span><span class="tm-numeric-large">#1042  $77.13</span></div>
+                <div class="type-row"><span class="name tm-caption tm-faint">numeric display 28</span><span class="tm-numeric-display">PIN 4821</span></div>
+                <div class="type-row"><span class="name tm-caption tm-faint">other scripts</span><span class="tm-body">日本語 中文 한국어</span></div>
+            </div>
+
+            <div class="tm-surface card">
+                <h2 class="tm-subtitle">Buttons</h2>
+                <p class="tm-body tm-muted">tm-button elements. Hover for the 6% tint, press for 12%, Tab for the focus ring (keyboard only).</p>
+                <div class="row">
+                    <tm-button id="btn-save" icon="check" action="save">Save customer</tm-button>
+                    <tm-button variant="secondary">Print receipt</tm-button>
+                    <tm-button variant="ghost">Cancel</tm-button>
+                    <tm-button variant="danger" icon="x">Delete ticket</tm-button>
+                    <tm-button variant="secondary" disabled="disabled">Disabled</tm-button>
+                </div>
+                <div class="row">
+                    <tm-button size="small">Small</tm-button>
+                    <tm-button>Medium</tm-button>
+                    <tm-button size="large" icon="check">Large, for the counter</tm-button>
+                </div>
+            </div>
+
+            <div class="tm-surface card">
+                <h2 class="tm-subtitle">Menus and dialogs</h2>
+                <p class="tm-body tm-muted">Open with a click, a tap, or Tab then Enter. Arrows move in the menu; Escape or a press outside closes.</p>
+                <div class="row" id="overlay-row">
+                    <tm-button id="btn-menu" variant="secondary">Ticket actions</tm-button>
+                    <tm-button id="btn-confirm" variant="danger" icon="x">Delete ticket</tm-button>
+                    <tm-button id="btn-dialog" variant="secondary">Rename ticket</tm-button>
+                </div>
+                <p class="tm-caption tm-muted" id="overlay-status" style="margin-top: var(--tm-space-sm);">Nothing picked yet</p>
+            </div>
+
+            <div class="tm-surface card">
+                <h2 class="tm-subtitle">Text fields</h2>
+                <p class="tm-body tm-muted">Type with an input method (Japanese, Chinese, Korean) to check IME composition.</p>
+                <div class="two">
+                    <label class="field"><span class="field-label tm-label">Customer name</span><input class="text" type="text" value="Ada Lovelace"/></label>
+                    <label class="field"><span class="field-label tm-label">Password</span><input class="password" type="password" value="hunter22"/></label>
+                </div>
+                <label class="field"><span class="field-label tm-label">Notes, IME test</span><input id="ime" class="text" type="text" value=""/></label>
+            </div>
+
+            <div class="tm-surface card">
+                <h2 class="tm-subtitle">Tickets</h2>
+                <p class="tm-body tm-muted">Scroll these under the header: the glass should blur them.</p>
+            </div>
+            <div id="tickets"/>
+        </div>
+
+        <header id="header" class="tm-glass">
+            <div class="tm-noise"/>
+            <div class="top">
+                <div class="grow">
+                    <p class="tm-title">Theme</p>
+                    <p class="tm-caption tm-muted" id="renderer-info">Glass, type and controls</p>
+                </div>
+            </div>
+            <div id="pickers">
+                <div class="segmented" id="palette-picker"/>
+                <div class="segmented">
+                    <button class="tm-clickable" data-action="mode:dark"><div class="tm-tint"/><span>Dark</span></button>
+                    <button class="tm-clickable" data-action="mode:light"><div class="tm-tint"/><span>Light</span></button>
+                </div>
+                <div class="segmented" id="font-picker"/>
+                <div class="segmented">
+                    <button class="tm-clickable" data-action="glass:on"><div class="tm-tint"/><span>Glass</span></button>
+                    <button class="tm-clickable" data-action="glass:off"><div class="tm-tint"/><span>Reduce transparency</span></button>
+                </div>
+            </div>
+        </header>
+    </main>
+</div>
+</body>
+</rml>
