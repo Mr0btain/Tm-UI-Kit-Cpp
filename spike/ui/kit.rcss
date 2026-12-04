@@ -1,0 +1,192 @@
+/*
+ * Spike versions of the kit's styles: enough to judge the look on every target. Values come from the Kotlin kit
+ * (TmTypography, TmSpacing, TmShapes, TmControlSize, Surfaces.kt, Interaction.kt, TmButton.kt)
+ */
+
+/* RmlUi has no built in stylesheet, so the basics come first */
+body, div, p, h1, h2, span, button, input, label, header, nav, main, section {
+    box-sizing: border-box;
+}
+body, div, p, h1, h2, header, nav, main, section { display: block; }
+span, label { display: inline; }
+
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    font-family: Barlow;
+    font-weight: normal;
+    font-size: 14dp;
+    line-height: 20dp;
+    color: var(--tm-text);
+    background-color: var(--tm-background);
+    /* TmBackdrop: one soft glow in the top left */
+    decorator: radial-gradient(circle 70vw at 15% 5%, var(--tm-glow), transparent);
+}
+
+/* --- Type scale (TmTypography): 12, 14, 16, 20, 28 and the 56 hero --- */
+.display { font-size: 28dp; line-height: 34dp; font-weight: 600; }
+.title { font-size: 20dp; line-height: 26dp; font-weight: 600; }
+.subtitle { font-size: 16dp; line-height: 22dp; font-weight: 600; }
+.body-large { font-size: 16dp; line-height: 24dp; }
+.body { font-size: 14dp; line-height: 20dp; }
+.label { font-size: 14dp; line-height: 18dp; font-weight: 500; }
+.caption { font-size: 12dp; line-height: 16dp; }
+.numeric { font-family: "JetBrains Mono"; font-size: 14dp; line-height: 20dp; font-weight: 500; }
+.numeric-large { font-family: "JetBrains Mono"; font-size: 20dp; line-height: 26dp; font-weight: 500; }
+.numeric-hero { font-family: "JetBrains Mono"; font-size: 56dp; line-height: 64dp; font-weight: 600; }
+.muted { color: var(--tm-text-muted); }
+.faint { color: var(--tm-text-faint); }
+
+/* --- Surfaces --- */
+
+/* TmSurface: solid, so text stays sharp. Panel corners are 14dp */
+.tm-surface {
+    background-color: var(--tm-surface);
+    border: 1dp var(--tm-hairline);
+    border-radius: 14dp;
+}
+.tm-surface.raised { background-color: var(--tm-surface-raised); }
+.tm-surface.sunken { background-color: var(--tm-surface-sunken); }
+
+/*
+ * TmGlassSurface: smoked glass that blurs whatever is drawn under it.
+ * haze's 28dp radius is about a 16dp sigma (Skia uses sigma = 0.577 * radius + 0.5). RmlUi 6.3 leaves a faint sharp
+ * copy of the content at a sigma of 16dp or more (seen on freedreno and llvmpipe), so 12dp until that's fixed
+ */
+.tm-glass {
+    background-color: var(--tm-glass);
+    backdrop-filter: blur(12dp);
+    border: 1dp var(--tm-hairline);
+    border-radius: 14dp;
+}
+/* The faint grain on glass (haze's noiseFactor 0.04) */
+.tm-glass > .tm-noise {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    border-radius: 14dp;
+    decorator: image(../../assets/textures/noise.tga repeat);
+    opacity: 0.04;
+    pointer-events: none;
+}
+/* Reduce transparency: glass becomes a raised solid surface */
+body.solid .tm-glass {
+    background-color: var(--tm-surface-raised);
+    backdrop-filter: none;
+}
+body.solid .tm-noise { display: none; }
+
+.tm-divider { height: 1dp; background-color: var(--tm-hairline); }
+
+/* --- Hover, press and focus (Interaction.kt) ---
+ * A tint of the content color over the control: 6% hovered, 12% pressed. The tint is a child so it can fade
+ * without touching the control's own fill */
+.tm-tint {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    border-radius: 10dp;
+    background-color: var(--tm-text);
+    opacity: 0;
+    transition: opacity 0.12s cubic-out;
+    pointer-events: none;
+}
+.tm-clickable:hover > .tm-tint { opacity: 0.06; }
+.tm-clickable:active > .tm-tint { opacity: 0.12; }
+.tm-clickable.disabled { opacity: 0.4; }
+.tm-clickable.disabled > .tm-tint { opacity: 0; }
+
+/* Accent ring while focused. Phase 2 limits this to keyboard focus (RmlUi has no :focus-visible) */
+.tm-clickable:focus { border-color: var(--tm-accent); border-width: 2dp; }
+
+/* --- Buttons (TmButton): 40dp tall medium, 32dp small, 52dp large; control corners 10dp --- */
+button {
+    display: flex;
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    gap: 8dp;
+    height: 40dp;
+    padding: 0 16dp;
+    border: 1dp transparent;
+    border-radius: 10dp;
+    font-size: 14dp;
+    line-height: 18dp;
+    font-weight: 500;
+    white-space: nowrap;
+    tab-index: auto;
+    focus: auto;
+    cursor: pointer;
+    background-color: var(--tm-accent);
+    color: var(--tm-on-accent);
+}
+button.small { height: 32dp; padding: 0 12dp; }
+button.large { height: 52dp; padding: 0 22dp; font-size: 16dp; line-height: 22dp; font-weight: 600; }
+button > .tm-tint { background-color: var(--tm-on-accent); }
+
+button.secondary { background-color: var(--tm-surface-raised); color: var(--tm-text); border-color: var(--tm-outline); }
+button.ghost { background-color: transparent; color: var(--tm-text); }
+button.danger { background-color: var(--tm-danger); color: var(--tm-on-danger); }
+button.secondary > .tm-tint, button.ghost > .tm-tint { background-color: var(--tm-text); }
+button.danger > .tm-tint { background-color: var(--tm-on-danger); }
+
+/* Icons are white SVGs (Feather), tinted with image-color */
+.icon { width: 18dp; height: 18dp; image-color: var(--tm-on-accent); flex-shrink: 0; }
+button.small .icon { width: 16dp; height: 16dp; }
+button.large .icon { width: 20dp; height: 20dp; }
+button.secondary .icon, button.ghost .icon { image-color: var(--tm-text); }
+button.danger .icon { image-color: var(--tm-on-danger); }
+
+/* TmIconButton: square, ghost */
+button.icon-only { width: 40dp; padding: 0; background-color: transparent; }
+button.icon-only > .tm-tint { background-color: var(--tm-text); }
+button.icon-only .icon { image-color: var(--tm-text-muted); }
+
+/* --- Text fields (TmTextField / TmFieldFrame) --- */
+.field { display: block; margin-bottom: 12dp; }
+.field > .field-label { display: block; margin-bottom: 4dp; }
+input.text, input.password {
+    display: block;
+    width: 100%;
+    height: 40dp;
+    padding: 10dp 12dp;
+    border: 1dp var(--tm-outline);
+    border-radius: 10dp;
+    background-color: var(--tm-surface-sunken);
+    color: var(--tm-text);
+    font-size: 14dp;
+    line-height: 20dp;
+    tab-index: auto;
+    cursor: text;
+    transition: border-color 0.12s cubic-out;
+}
+input.text:hover, input.password:hover { border-color: var(--tm-text-faint); }
+input.text:focus, input.password:focus { border-color: var(--tm-accent); }
+input.text selection, input.password selection { background-color: var(--tm-accent-soft); color: var(--tm-text); }
+input.text .caret, input.password .caret { color: var(--tm-accent); }
+
+/* --- Badges (TmBadge) --- */
+.badge {
+    display: inline-block;
+    padding: 2dp 8dp;
+    border-radius: 6dp;
+    font-size: 12dp;
+    line-height: 16dp;
+    font-weight: 500;
+}
+.badge.accent { background-color: var(--tm-accent-soft); color: var(--tm-accent); }
+.badge.success { background-color: var(--tm-success-soft); color: var(--tm-success); }
+.badge.danger { background-color: var(--tm-danger-soft); color: var(--tm-danger); }
+
+/* --- Scrollbars (TmScrollbar): thin, rounded, no arrows --- */
+scrollbarvertical { width: 10dp; margin: 4dp 2dp 4dp 0; }
+scrollbarvertical slidertrack { background-color: transparent; }
+scrollbarvertical sliderbar {
+    width: 6dp;
+    margin-left: 2dp;
+    min-height: 32dp;
+    border-radius: 3dp;
+    background-color: var(--tm-outline);
+}
+scrollbarvertical sliderbar:hover, scrollbarvertical sliderbar:active { background-color: var(--tm-text-faint); }
+scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; height: 0; }
+scrollbarhorizontal { height: 0; }

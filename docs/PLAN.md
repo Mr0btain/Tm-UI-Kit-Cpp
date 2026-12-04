@@ -23,11 +23,11 @@ Out of scope for now: Android, iOS, web, screen reader support (RmlUi has none),
 | UI library | RmlUi 6.3+ | MIT, `backdrop-filter` for glass, flexbox, CSS variables (6.3), IME on SDL, transitions |
 | Window/input | SDL3 | One backend on all targets, high DPI, IME, touch, file drop events, file dialogs, clipboard |
 | Renderer | DirectX 12 on Windows, OpenGL 3 on Linux and macOS | All three support RmlUi's filters; DX12 avoids weak OpenGL drivers on Windows arm64. RmlUi has no Metal renderer, macOS's GL 4.1 is enough |
-| Text | FreeType + HarfBuzz font engine | Proper kerning and shaping, emoji |
+| Text | FreeType font engine; HarfBuzz decided in Phase 1 | RmlUi's HarfBuzz engine is a sample, not part of the library (Phase 0 finding) |
 | Icons | SVG (RmlUi SVG plugin) | The Kotlin kit's PNGs are Feather icons, which exist as MIT SVGs |
 | Language | C++20 | |
 | Build | CMake 3.25+ with presets, dependencies through `FetchContent` pinned to tags | No package manager required by apps; system packages allowed with an option |
-| Namespace / target | `tm::`, CMake target `TmUiKit::tmui` | Matches the `Tm` prefix |
+| Namespace / target | `tmui::`, headers in `include/tmui/`, CMake target `TmUiKit::tmui` | `tm` clashes with C's `struct tm` (Phase 0 finding) |
 | Theme source of truth | One token file, `tokens/tm-tokens.json` | The C++ (and later Kotlin) themes are generated from it, so the two kits can't drift |
 
 ## How the kit is shaped
@@ -43,7 +43,7 @@ Every component is a registered RmlUi custom element, so it works in RML markup:
 and has a C++ wrapper for code-first screens, closer to how the Compose kit is used:
 
 ```cpp
-auto save = tm::Button(row, "Save customer", {.variant = tm::Variant::Primary, .icon = "check"});
+auto save = tmui::Button(row, "Save customer", {.variant = tmui::Variant::Primary, .icon = "check"});
 save.onClick([&] { saveCustomer(); });
 ```
 
@@ -57,14 +57,15 @@ styling lives in RCSS.
   mode) and `include/tm/theme/Tokens.hpp` (the same values for C++ drawing code). Generated files are committed, so
   apps never need Python.
 - Components only use `var(--tm-...)`. Switching palette or dark/light swaps one variables sheet.
-- `tm::Theme` is the runtime entry point: palette, font, dark mode, reduce transparency. Apps register their own
-  palettes with `tm::Palettes::add(...)` (same idea as `TmPalettes.all + own`).
+- `tmui::Theme` is the runtime entry point: palette, font, dark mode, reduce transparency. Apps register their own
+  palettes with `tmui::Palettes::add(...)` (same idea as `TmPalettes.all + own`).
 
 ### Glass
 
 `backdrop-filter: blur()` blurs whatever was already drawn underneath, which is what `glassSource()` did in the
 Kotlin kit, so it isn't needed here. The noise in the Kotlin glass needs a small custom shader or a tiled noise
-image. Reduce transparency replaces glass with `surfaceRaised`, as now.
+image. Reduce transparency replaces glass with `surfaceRaised`, as now. RmlUi 6.3 leaves a faint sharp copy of the content
+at a blur sigma of 16dp or more, so glass uses 12dp until that's fixed (see `PHASE0.md`).
 
 ### Resources
 
@@ -73,7 +74,7 @@ scheme. Apps can add their own files (icons, fonts, RCSS) under their own scheme
 
 ### Platform services
 
-One interface, `tm::Platform`, with an SDL3 implementation: file and folder pickers, OS file drop, clipboard,
+One interface, `tmui::Platform`, with an SDL3 implementation: file and folder pickers, OS file drop, clipboard,
 opening URLs, and a small settings store (palette id, font, dark mode). Apps can replace any part of it.
 
 ## Repository layout
@@ -83,7 +84,7 @@ CMakeLists.txt  CMakePresets.json
 cmake/                 dependencies, resource embedding, TmUiKitConsume.cmake for apps
 tokens/tm-tokens.json
 tools/                 gen_tokens.py, tm_rules.py
-include/tm/            public headers: App.hpp, theme/, components/, platform/
+include/tmui/          public headers: App.hpp, theme/, components/, platform/
 src/
   core/                app, window, render loop, renderer choice, file interface, element registration
   backends/            RmlUi's SDL3 platform and DX12/GL3 renderer files (copied from RmlUi, MIT)
@@ -102,6 +103,8 @@ docs/
 Estimates are for one developer. The total is about 9–14 weeks.
 
 ### Phase 0: Spike (1–2 weeks)
+
+Status and findings: [PHASE0.md](PHASE0.md).
 
 Prove the risky parts before building the kit.
 
@@ -123,7 +126,7 @@ default on some machines.
 - `gen_tokens.py` writing the RCSS variable sheets and `Tokens.hpp`.
 - Base stylesheet: type classes (`display`, `title`, `subtitle`, `body-large`, `body`, `label`, `caption`,
   `numeric`, `numeric-large`, `numeric-display`, `numeric-hero`), surfaces, dividers.
-- `tm::Theme`: palette, font, dark mode and reduce transparency, all switchable at runtime.
+- `tmui::Theme`: palette, font, dark mode and reduce transparency, all switchable at runtime.
 - Fonts: bundle Barlow, Atkinson Hyperlegible, JetBrains Mono. The "System" font option needs a font file per OS
   (Segoe UI on Windows, the system font on macOS, fontconfig's default on Linux).
 
@@ -131,7 +134,7 @@ default on some machines.
 
 ### Phase 2: Core framework (2–3 weeks)
 
-- `tm::App` / `tm::Window`: setup, render loop that only redraws on changes, DPI scaling, window size class
+- `tmui::App` / `tmui::Window`: setup, render loop that only redraws on changes, DPI scaling, window size class
   (wide vs compact, used by the app shell).
 - Embedded resources and the `tm://` file interface.
 - Custom element registration and the C++ wrapper pattern, with callbacks (`onClick`, `onChange`, ...).
@@ -166,7 +169,7 @@ ghost, danger; small/medium/large; loading spinner), `TmIconButton`, `TmButtonRo
 **3d. Data, navigation, files (1.5–2 weeks)**
 - `TmLazyColumn`: a custom element that only creates rows on screen, for long lists.
 - `TmTable` taking a column and row model, `TmStatTile`, `TmCountBar`, `TmKeyValueRow`.
-- `TmLogTerminal` taking a generic `tm::LogLine` (time, level, tag, message, stack trace) instead of Tm-AppLogger's
+- `TmLogTerminal` taking a generic `tmui::LogLine` (time, level, tag, message, stack trace) instead of Tm-AppLogger's
   type, virtualized, with selectable and copyable text (needs a custom element, RmlUi only selects inside inputs).
 - `TmAppShell` (wide: nav rail that expands; compact: bottom bar), `TmNavRail`, `TmBottomNav`, `TmTopBar`,
   `TmStepper`.
@@ -176,7 +179,7 @@ ghost, danger; small/medium/large; loading spinner), `TmIconButton`, `TmButtonRo
 
 ### Phase 4: Platform services (about 1 week, alongside Phase 3)
 
-`tm::Platform` with the SDL3 implementation: file and folder pickers, OS file drop (and the dropped paths parsing,
+`tmui::Platform` with the SDL3 implementation: file and folder pickers, OS file drop (and the dropped paths parsing,
 ported with its tests), clipboard, open URL, settings store. Apps can swap any of them for their own.
 
 ### Phase 5: Gallery, tests and rules (1–2 weeks)
@@ -220,8 +223,8 @@ These make the kit usable by projects other than the two current apps:
 1. The shared token file, which can later generate the Kotlin theme too.
 2. SVG icons, and apps registering their own.
 3. Runtime registries for palettes, fonts, icons and gallery sections.
-4. The `tm::Platform` services layer.
-5. Generic models: `tm::LogLine` for the terminal, column and row models for tables and lazy lists.
+4. The `tmui::Platform` services layer.
+5. Generic models: `tmui::LogLine` for the terminal, column and row models for tables and lazy lists.
 6. Components usable from RML markup or C++.
 7. The rules checker and visual tests, so apps stay on the kit's look.
 
@@ -236,6 +239,7 @@ These make the kit usable by projects other than the two current apps:
 | Text selection only in inputs | Custom element for `TmLogTerminal` (Phase 3d) |
 | Touch scrolling behavior | Checked in the Phase 0 spike |
 | No screen reader support | Accepted for now. Apps that need it should use something else |
+| Large blur radius leaves a sharp ghost (RmlUi 6.3) | 12dp for now; fix in our renderer copy or upstream (Phase 2) |
 | RmlUi upstream changes | Pin to a tag, update on purpose, visual tests catch changes |
 
 ## Open questions
@@ -243,4 +247,3 @@ These make the kit usable by projects other than the two current apps:
 - Which app is the pilot, TicketMan or Tuners Toolkit, and which screen?
 - Minimum OS versions: proposed Windows 10 (DX12), macOS 11, Linux with glibc from Ubuntu 22.04.
 - Does the Kotlin kit move to the shared token file now or later?
-- Library name: `tmui` and `tm::` as proposed, or something else?
