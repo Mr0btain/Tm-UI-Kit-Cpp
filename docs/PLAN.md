@@ -167,7 +167,8 @@ all working with mouse, keyboard and touch.
 
 Ported in batches, each with gallery entries as it lands. The Kotlin file is the spec for each one.
 
-**3a. Foundation, buttons, feedback (about 1 week)**
+**3a. Foundation, buttons, feedback (about 1 week)**: done. See [COMPONENTS.md](COMPONENTS.md) and the gallery
+(`gallery/`). `TmProgressBar` came along too.
 `TmBackdrop`, `TmSurface` (base/raised/sunken), `TmGlassSurface`, `TmDivider`, `TmButton` (primary, secondary,
 ghost, danger; small/medium/large; loading spinner), `TmIconButton`, `TmButtonRow`, `TmBadge`, `TmDot`, `TmNotice`,
 `TmEmptyState`, `TmLoading`.

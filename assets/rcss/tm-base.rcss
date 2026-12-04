@@ -53,6 +53,7 @@ body {
     border: 1dp var(--tm-hairline);
     border-radius: var(--tm-radius-panel);
 }
+.tm-glass.tm-borderless { border-width: 0; }
 .tm-glass > .tm-noise {
     position: absolute;
     top: 0; right: 0; bottom: 0; left: 0;

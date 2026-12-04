@@ -114,7 +114,7 @@ TEST_CASE("theme variables follow the palette, mode and font")
     CHECK(variable(theme, "--tm-font-text") == "Atkinson Hyperlegible");
 
     // Every color in Colors, and the font
-    CHECK(theme.variables().size() == 11 + 5 * 3 + 1 + 1 + 1); // colors, tones, scrim, scrollbar, font
+    CHECK(theme.variables().size() == 11 + 5 * 4 + 1 + 1 + 1); // colors, tones, scrim, scrollbar, font
     CHECK(theme.terminalColors().isDark);
 }
 

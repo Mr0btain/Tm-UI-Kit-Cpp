@@ -1,0 +1,166 @@
+<rml>
+<head>
+    <title>Tm-UI-Kit gallery</title>
+    <link type="text/rcss" href="tm://rcss/tm-tokens.rcss"/>
+    <link type="text/rcss" href="tm://rcss/tm-base.rcss"/>
+    <link type="text/rcss" href="tm://rcss/tm-components.rcss"/>
+    <link type="text/rcss" href="gallery.rcss"/>
+</head>
+<body>
+<div id="scroller">
+    <div id="header-space"/>
+    <!-- main.cpp moves the sections into one column, or two on wide windows, in this order -->
+    <div id="columns"><div class="column" id="column-0"/><div class="column" id="column-1"/></div>
+
+    <div id="sections">
+
+        <div class="tm-surface section" id="buttons">
+            <h2 class="tm-subtitle">Buttons</h2>
+            <p class="tm-body tm-muted section-description">Primary for the one main action, ghost for the quiet ones</p>
+            <div class="specimen"><p class="tm-caption">Small</p><div class="specimen-row">
+                <tm-button size="small">Primary</tm-button>
+                <tm-button size="small" variant="secondary">Secondary</tm-button>
+                <tm-button size="small" variant="ghost">Ghost</tm-button>
+                <tm-button size="small" variant="danger">Danger</tm-button>
+            </div></div>
+            <div class="specimen"><p class="tm-caption">Medium</p><div class="specimen-row">
+                <tm-button>Primary</tm-button>
+                <tm-button variant="secondary">Secondary</tm-button>
+                <tm-button variant="ghost">Ghost</tm-button>
+                <tm-button variant="danger">Danger</tm-button>
+            </div></div>
+            <div class="specimen"><p class="tm-caption">Large</p><div class="specimen-row">
+                <tm-button size="large">Primary</tm-button>
+                <tm-button size="large" variant="secondary">Secondary</tm-button>
+                <tm-button size="large" variant="ghost">Ghost</tm-button>
+                <tm-button size="large" variant="danger">Danger</tm-button>
+            </div></div>
+            <div class="specimen"><p class="tm-caption">With icons, loading and disabled</p><div class="specimen-row">
+                <tm-button icon="plus">New</tm-button>
+                <tm-button variant="secondary" icon="printer" trailing-icon="chevron-down">Print</tm-button>
+                <tm-button loading="true">Saving</tm-button>
+                <tm-button variant="danger" icon="trash-2">Delete</tm-button>
+                <tm-button disabled="disabled">Disabled</tm-button>
+            </div></div>
+            <div class="specimen"><p class="tm-caption">Icon buttons</p><div class="specimen-row">
+                <tm-icon-button icon="edit-2" label="Edit"/>
+                <tm-icon-button icon="printer" label="Print" variant="secondary"/>
+                <tm-icon-button icon="plus" label="Add" variant="primary"/>
+                <tm-icon-button icon="trash-2" label="Delete" variant="danger"/>
+                <tm-icon-button icon="refresh-cw" label="Refresh" size="small"/>
+            </div></div>
+            <div class="specimen"><p class="tm-caption">Dialog actions</p>
+                <div class="tm-button-row">
+                    <tm-button variant="ghost">Cancel</tm-button>
+                    <tm-button>Save changes</tm-button>
+                </div>
+            </div>
+        </div>
+
+        <div class="tm-surface section" id="badges">
+            <h2 class="tm-subtitle">Badges</h2>
+            <p class="tm-body tm-muted section-description">Each tone keeps its color in every theme</p>
+            <div class="specimen"><p class="tm-caption">Soft</p><div class="specimen-row">
+                <tm-badge tone="accent">Open</tm-badge>
+                <tm-badge tone="warning">Waiting</tm-badge>
+                <tm-badge tone="success">Done</tm-badge>
+                <tm-badge tone="neutral">Closed</tm-badge>
+            </div></div>
+            <div class="specimen"><p class="tm-caption">Solid</p><div class="specimen-row">
+                <tm-badge tone="accent" solid="true">Open</tm-badge>
+                <tm-badge tone="warning" solid="true">Waiting</tm-badge>
+                <tm-badge tone="success" solid="true">Done</tm-badge>
+                <tm-badge tone="neutral" solid="true">Closed</tm-badge>
+            </div></div>
+            <div class="specimen"><p class="tm-caption">No dot</p><div class="specimen-row">
+                <tm-badge tone="accent" dot="false">Admin</tm-badge>
+            </div></div>
+            <div class="specimen"><p class="tm-caption">Dots</p><div class="specimen-row">
+                <tm-dot tone="accent"/><tm-dot tone="warning"/><tm-dot tone="success"/><tm-dot tone="danger"/><tm-dot tone="neutral"/>
+            </div></div>
+        </div>
+
+        <div class="tm-surface section" id="messages">
+            <h2 class="tm-subtitle">Messages</h2>
+            <p class="tm-body tm-muted section-description">Say what happened and what to do next</p>
+            <div class="stack">
+                <tm-notice kind="info">This device is waiting for an admin to approve it.</tm-notice>
+                <tm-notice kind="success">Saved, and a copy was sent.</tm-notice>
+                <tm-notice kind="warning" title="Running low">Only 2 left.</tm-notice>
+                <tm-notice kind="error" title="Couldn't reach the server">Check the address in Settings, then try again.</tm-notice>
+            </div>
+            <div class="specimen"><p class="tm-caption">Progress</p>
+                <div class="stack">
+                    <tm-progress/>
+                    <tm-progress value="0.4" id="upload-progress"/>
+                </div>
+            </div>
+            <div class="split" style="margin-top: var(--tm-space-md);">
+                <div class="tm-surface tm-sunken">
+                    <tm-empty-state icon="inbox" title="Nothing here yet" message="New records show up here." action-text="Add one" action="gallery:add"/>
+                </div>
+                <div class="tm-surface tm-sunken">
+                    <tm-loading text="Loading"/>
+                </div>
+            </div>
+        </div>
+
+        <div class="tm-surface section" id="colors">
+            <h2 class="tm-subtitle">Colors</h2>
+            <p class="tm-body tm-muted section-description">The current theme's layers and tones</p>
+            <div class="specimen"><p class="tm-caption">Layers, back to front</p><div class="specimen-row">
+                <div class="swatch"><div class="chip" style="background-color: var(--tm-background);"/><p class="tm-caption tm-muted">Background</p></div>
+                <div class="swatch"><div class="chip" style="background-color: var(--tm-surface);"/><p class="tm-caption tm-muted">Surface</p></div>
+                <div class="swatch"><div class="chip" style="background-color: var(--tm-surface-raised);"/><p class="tm-caption tm-muted">Raised</p></div>
+                <div class="swatch"><div class="chip" style="background-color: var(--tm-surface-sunken);"/><p class="tm-caption tm-muted">Sunken</p></div>
+                <div class="swatch"><div class="chip" style="background-color: var(--tm-glass);"/><p class="tm-caption tm-muted">Glass</p></div>
+            </div></div>
+            <div class="specimen"><p class="tm-caption">Text</p><div class="specimen-row">
+                <div class="swatch"><div class="chip" style="background-color: var(--tm-text);"/><p class="tm-caption tm-muted">Text</p></div>
+                <div class="swatch"><div class="chip" style="background-color: var(--tm-text-muted);"/><p class="tm-caption tm-muted">Muted</p></div>
+                <div class="swatch"><div class="chip" style="background-color: var(--tm-text-faint);"/><p class="tm-caption tm-muted">Faint</p></div>
+            </div></div>
+            <div class="specimen"><p class="tm-caption">Tones</p><div class="specimen-row">
+                <div class="tone-swatch" tone="accent"><div class="chips"><div class="half" style="background-color: var(--tone);"/><div class="half tm-label" style="background-color: var(--tone-soft); color: var(--tone);">Aa</div></div><p class="tm-caption tm-muted">Accent</p></div>
+                <div class="tone-swatch" tone="success"><div class="chips"><div class="half" style="background-color: var(--tone);"/><div class="half tm-label" style="background-color: var(--tone-soft); color: var(--tone);">Aa</div></div><p class="tm-caption tm-muted">Success</p></div>
+                <div class="tone-swatch" tone="warning"><div class="chips"><div class="half" style="background-color: var(--tone);"/><div class="half tm-label" style="background-color: var(--tone-soft); color: var(--tone);">Aa</div></div><p class="tm-caption tm-muted">Warning</p></div>
+                <div class="tone-swatch" tone="danger"><div class="chips"><div class="half" style="background-color: var(--tone);"/><div class="half tm-label" style="background-color: var(--tone-soft); color: var(--tone);">Aa</div></div><p class="tm-caption tm-muted">Danger</p></div>
+                <div class="tone-swatch" tone="neutral"><div class="chips"><div class="half" style="background-color: var(--tone);"/><div class="half tm-label" style="background-color: var(--tone-soft); color: var(--tone);">Aa</div></div><p class="tm-caption tm-muted">Neutral</p></div>
+            </div></div>
+        </div>
+
+        <div class="tm-surface section" id="type">
+            <h2 class="tm-subtitle">Type</h2>
+            <p class="tm-body tm-muted section-description">Five sizes: 28, 20, 16, 14 and 12</p>
+            <div class="stack">
+                <p class="tm-display">Display, 28</p>
+                <p class="tm-title">Title, 20</p>
+                <p class="tm-subtitle">Subtitle, 16</p>
+                <p class="tm-body-large">Body large, 16. The quick brown fox jumps over the lazy dog.</p>
+                <p class="tm-body">Body, 14. Pack my box with five dozen liquor jugs.</p>
+                <p class="tm-label">Label, 14</p>
+                <p class="tm-caption tm-muted">Caption, 12</p>
+                <div class="tm-divider"/>
+                <p class="tm-numeric">0x0008_4F20   1,284.50   A5 5A FF 00</p>
+                <p class="tm-numeric-display">1,284.50</p>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<header id="header" class="tm-glass">
+    <div class="tm-noise"/>
+    <div id="header-row">
+        <div id="header-title">
+            <p class="tm-title">Components</p>
+            <p class="tm-caption tm-muted">Everything in the UI kit, in the theme picked here</p>
+        </div>
+        <div class="picker"><p class="tm-caption">Theme</p><div class="tm-button-row" id="palette-picker"/></div>
+        <div class="picker"><p class="tm-caption">Font</p><div class="tm-button-row" id="font-picker"/></div>
+        <div class="picker"><p class="tm-caption">Mode</p><div class="tm-button-row" id="mode-picker"/></div>
+        <div class="picker"><p class="tm-caption">Reduce transparency</p><div class="tm-button-row" id="glass-picker"/></div>
+    </div>
+</header>
+</body>
+</rml>

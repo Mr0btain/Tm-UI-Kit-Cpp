@@ -113,6 +113,9 @@ def color_variables(colors) -> list:
         lines.append(f"--tm-{key}: {rcss_color(tone['color'])};")
         lines.append(f"--tm-on-{key}: {rcss_color(tone['on'])};")
         lines.append(f"--tm-{key}-soft: {rcss_color(tone['soft'])};")
+        # TmNotice's border: the tone at 30% (Theme::variables derives the same)
+        c = tone["color"]
+        lines.append(f"--tm-{key}-line: {rcss_color((c[0], c[1], c[2], alpha_byte(0.3)))};")
     lines.append(f"--tm-scrim: {rcss_color(colors['scrim'])};")
     # TmScrollbar: textFaint at half alpha while idle (Theme::variables derives the same)
     faint = colors["textFaint"]

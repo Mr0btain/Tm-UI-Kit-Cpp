@@ -1,0 +1,107 @@
+#include "KitElement.hpp"
+
+#include "Elements.hpp"
+
+#include <RmlUi/Core.h>
+
+namespace tmui::detail {
+
+Rml::Element* addElement(Rml::Element* parent, const char* tag, std::string_view classes, Rml::Element* before)
+{
+    Rml::ElementPtr element = Rml::Factory::InstanceElement(parent, tag, tag, Rml::XMLAttributes());
+    if (!element)
+        return nullptr;
+    if (!classes.empty())
+        element->SetClassNames(Rml::String(classes));
+    return before ? parent->InsertBefore(std::move(element), before) : parent->AppendChild(std::move(element));
+}
+
+Rml::Element* addText(Rml::Element* parent, std::string_view text, Rml::Element* before)
+{
+    Rml::ElementPtr element = Rml::Factory::InstanceElement(parent, "#text", "#text", Rml::XMLAttributes());
+    auto* textElement = rmlui_dynamic_cast<Rml::ElementText*>(element.get());
+    if (!textElement)
+        return nullptr;
+    textElement->SetText(Rml::String(text));
+    return before ? parent->InsertBefore(std::move(element), before) : parent->AppendChild(std::move(element));
+}
+
+Rml::Element* addIcon(Rml::Element* parent, std::string_view icon, std::string_view classes, Rml::Element* before)
+{
+    Rml::Element* svg = addElement(parent, "svg", classes, before);
+    if (svg)
+        svg->SetAttribute("src", iconSource(icon));
+    return svg;
+}
+
+std::string attribute(const Rml::Element* element, const char* name, std::string_view fallback)
+{
+    const Rml::Variant* value = element->GetAttribute(name);
+    return value ? value->Get<Rml::String>() : std::string(fallback);
+}
+
+bool flag(const Rml::Element* element, const char* name)
+{
+    const Rml::Variant* value = element->GetAttribute(name);
+    return value && value->Get<Rml::String>() != "false";
+}
+
+void setFlag(Rml::Element* element, const char* name, bool on)
+{
+    if (on)
+        element->SetAttribute(name, Rml::String(name));
+    else
+        element->RemoveAttribute(name);
+}
+
+KitElement::KitElement(const Rml::String& tag) : Rml::Element(tag) {}
+
+Rml::Element* KitElement::firstOwnChild() const
+{
+    for (int i = 0; i < GetNumChildren(); ++i)
+        if (!GetChild(i)->IsClassSet("tm-gen"))
+            return GetChild(i);
+    return nullptr;
+}
+
+Rml::Element* KitElement::generated(const char* tag, std::string_view classes, bool atEnd)
+{
+    std::string all = atEnd ? "tm-gen tm-gen-end" : "tm-gen";
+    if (!classes.empty())
+        all += " " + std::string(classes);
+    return addElement(this, tag, all, atEnd ? nullptr : firstOwnChild());
+}
+
+void KitElement::rebuild()
+{
+    building_ = true;
+    for (int i = GetNumChildren() - 1; i >= 0; --i)
+        if (GetChild(i)->IsClassSet("tm-gen"))
+            RemoveChild(GetChild(i));
+    build();
+    building_ = false;
+    dirty_ = false;
+}
+
+void KitElement::OnUpdate()
+{
+    Rml::Element::OnUpdate();
+    if (dirty_)
+        rebuild();
+}
+
+void KitElement::OnAttributeChange(const Rml::ElementAttributes& changed)
+{
+    Rml::Element::OnAttributeChange(changed);
+    if (building_)
+        return;
+    // Built on the next update, once the element's own children are in (markup adds them after the attributes)
+    for (const char* name : watched()) {
+        if (changed.count(name)) {
+            dirty_ = true;
+            return;
+        }
+    }
+}
+
+} // namespace tmui::detail

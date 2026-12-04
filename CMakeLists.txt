@@ -23,6 +23,7 @@ if(TMUI_RENDERER STREQUAL "DX12" AND NOT WIN32)
 endif()
 
 option(TMUI_BUILD_SPIKE "Build the spike app" ${PROJECT_IS_TOP_LEVEL})
+option(TMUI_BUILD_GALLERY "Build the component gallery" ${PROJECT_IS_TOP_LEVEL})
 option(TMUI_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
 
 include(cmake/Dependencies.cmake)
@@ -32,6 +33,10 @@ add_subdirectory(src)
 
 if(TMUI_BUILD_SPIKE)
     add_subdirectory(spike)
+endif()
+
+if(TMUI_BUILD_GALLERY)
+    add_subdirectory(gallery)
 endif()
 
 if(TMUI_BUILD_TESTS)

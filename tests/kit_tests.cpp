@@ -1,4 +1,4 @@
-// Phase 2: resources, the kit's focus ring, actions, tm-button, menus and dialogs. Drives an RmlUi context directly
+// Phases 2 and 3: resources, the focus ring, actions, menus, dialogs and the components. Drives an RmlUi context directly
 // with mouse, keyboard and touch input, so it needs no window or GPU
 
 #include <tmui/Kit.hpp>
@@ -7,7 +7,9 @@
 #include <tmui/Theme.hpp>
 #include <tmui/components/Button.hpp>
 #include <tmui/components/Dialog.hpp>
+#include <tmui/components/Feedback.hpp>
 #include <tmui/components/Menu.hpp>
+#include <tmui/components/Surface.hpp>
 
 #include <RmlUi/Core.h>
 
@@ -443,4 +445,224 @@ TEST_CASE("size class: documents get tm-wide or tm-compact, later ones too")
 TEST_CASE("escapeRml keeps text as written")
 {
     CHECK(tmui::escapeRml("Tom & Jerry <3 \"quoted\"") == "Tom &amp; Jerry &lt;3 &quot;quoted&quot;");
+}
+
+// --- Phase 3a: buttons, badges, messages, surfaces ---
+
+namespace {
+
+/** Loads [body] as a second screen with the kit's stylesheets, over the button screen */
+Rml::ElementDocument* screen(Kit& kit, const std::string& body)
+{
+    const std::string rml = R"(<rml><head>
+        <link type="text/rcss" href="tm://rcss/tm-tokens.rcss"/>
+        <link type="text/rcss" href="tm://rcss/tm-base.rcss"/>
+        <link type="text/rcss" href="tm://rcss/tm-components.rcss"/>
+    </head><body>)" + body + "</body></rml>";
+    Rml::ElementDocument* document = kit.context->LoadDocumentFromMemory(rml, "tm://screen.rml");
+    REQUIRE(document);
+    document->Show();
+    kit.update();
+    return document;
+}
+
+int countClass(Rml::Element* element, const char* cls)
+{
+    int count = 0;
+    for (int i = 0; i < element->GetNumChildren(); ++i)
+        count += element->GetChild(i)->IsClassSet(cls) ? 1 : 0;
+    return count;
+}
+
+Rml::String src(Rml::Element* element) { return element ? element->GetAttribute<Rml::String>("src", "") : ""; }
+
+} // namespace
+
+TEST_CASE("tm-button: trailing icon, and loading swaps the icon for a spinner and ignores clicks")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<tm-button id="b" icon="printer" trailing-icon="chevron-down">Print</tm-button>)");
+    Rml::Element* b = doc->GetElementById("b");
+    CHECK(countClass(b, "tm-tint") == 1);
+    CHECK(src(b->GetChild(1)) == "tm://icons/printer.svg");
+    CHECK(b->GetLastChild()->IsClassSet("tm-trailing"));
+    CHECK(b->IsClassSet("tm-has-trailing"));
+
+    int clicks = 0;
+    tmui::Button button(b);
+    button.onClick([&] { ++clicks; });
+    button.setLoading(true);
+    kit.update();
+    CHECK(b->GetChild(1)->IsClassSet("tm-spinner"));
+    CHECK(countClass(b, "tm-tint") == 1); // built again, not added to
+    CHECK(countClass(b, "tm-icon") == 1); // just the trailing one
+    kit.click(b);
+    CHECK(clicks == 0);
+
+    button.setLoading(false).setText("Print again");
+    kit.update();
+    CHECK(src(b->GetChild(1)) == "tm://icons/printer.svg");
+    CHECK(b->GetInnerRML().find("Print again") != std::string::npos);
+    kit.click(b);
+    CHECK(clicks == 1);
+}
+
+TEST_CASE("tm-icon-button is square, ghost by default; ButtonRow puts a ghost cancel before confirm")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<div id="row"/>)");
+    Rml::Element* row = doc->GetElementById("row");
+    int clicks = 0;
+    tmui::IconButton edit(row, "edit-2", "Edit");
+    edit.onClick([&] { ++clicks; });
+    kit.update();
+    const Rml::Vector2f size = edit.element()->GetBox().GetSize(Rml::BoxArea::Border);
+    CHECK(size.x == doctest::Approx(size.y));
+    CHECK(size.y == doctest::Approx(40.f));
+    CHECK(edit.element()->GetProperty("background-color")->Get<Rml::Colourb>().alpha == 0);
+    kit.click(edit.element());
+    CHECK(clicks == 1);
+
+    int confirmed = 0, cancelled = 0;
+    tmui::ButtonRow buttons(row, {.confirmText = "Delete ticket", .confirmVariant = tmui::Variant::Danger, .confirmEnabled = false},
+        [&] { ++confirmed; }, [&] { ++cancelled; });
+    kit.update();
+    REQUIRE(buttons.row->GetNumChildren() == 2);
+    CHECK(buttons.row->GetChild(0) == buttons.cancel.element());
+    CHECK(buttons.cancel.element()->GetAttribute<Rml::String>("variant", "") == "ghost");
+    CHECK(buttons.confirm.element()->GetAttribute<Rml::String>("variant", "") == "danger");
+    kit.click(buttons.confirm.element());
+    CHECK(confirmed == 0);
+    buttons.confirm.setDisabled(false);
+    kit.update();
+    kit.click(buttons.confirm.element());
+    kit.click(buttons.cancel.element());
+    CHECK(confirmed == 1);
+    CHECK(cancelled == 1);
+}
+
+TEST_CASE("tm-badge and tm-dot take their colors from the tone")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(
+        <tm-badge id="soft" tone="success">Done</tm-badge>
+        <tm-badge id="solid" tone="success" solid="true">Done</tm-badge>
+        <tm-badge id="plain" dot="false">Admin</tm-badge>
+        <tm-dot id="dot" tone="danger"/>)");
+    const tmui::Palette& palette = tmui::Theme().palette();
+    auto colour = [](Rml::Element* e, const char* property) { return e->GetProperty(property)->Get<Rml::Colourb>(); };
+    auto same = [](Rml::Colourb a, const tmui::Color& b) { return a.red == b.r && a.green == b.g && a.blue == b.b && a.alpha == b.a; };
+
+    Rml::Element* soft = doc->GetElementById("soft");
+    CHECK(countClass(soft, "tm-dot") == 1);
+    CHECK(soft->GetBox().GetSize(Rml::BoxArea::Border).y == doctest::Approx(22.f));
+    const tmui::Tone& success = palette.dark.success;
+    CHECK(same(colour(soft, "background-color"), success.soft));
+    CHECK(same(colour(soft, "color"), success.color));
+    CHECK(same(colour(doc->GetElementById("solid"), "background-color"), success.color));
+    CHECK(same(colour(doc->GetElementById("solid"), "color"), success.on));
+    CHECK(countClass(doc->GetElementById("plain"), "tm-dot") == 0);
+    CHECK(same(colour(doc->GetElementById("dot"), "background-color"), palette.dark.danger.color));
+
+    tmui::Badge made(doc->GetElementById("plain")->GetParentNode(), "Overdue", {.tone = tmui::ToneName::Danger, .dot = false});
+    made.setAttribute("dot", "true");
+    kit.update();
+    CHECK(countClass(made.element(), "tm-dot") == 1);
+    CHECK(made.element()->GetInnerRML().find("Overdue") != std::string::npos);
+}
+
+TEST_CASE("tm-notice: the kind picks the icon; a title goes above the text")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<div id="box"/>)");
+    tmui::Notice notice(doc->GetElementById("box"), "Check the address.", tmui::NoticeKind::Error, "Couldn't connect");
+    kit.update();
+    Rml::Element* n = notice.element();
+    CHECK(src(n->GetChild(0)) == "tm://icons/alert-circle.svg");
+    CHECK(n->GetChild(1)->IsClassSet("tm-notice-title"));
+    CHECK(n->IsClassSet("tm-has-title"));
+
+    notice.setKind(tmui::NoticeKind::Success).setTitle("").setText("Saved.");
+    kit.update();
+    CHECK(src(n->GetChild(0)) == "tm://icons/check-circle.svg");
+    CHECK(countClass(n, "tm-notice-title") == 0);
+    CHECK_FALSE(n->IsClassSet("tm-has-title"));
+    CHECK(n->GetInnerRML().find("Saved.") != std::string::npos);
+    CHECK(n->GetInnerRML().find("Check the address") == std::string::npos);
+}
+
+TEST_CASE("tm-empty-state: only its button runs the action")
+{
+    Kit kit;
+    int actions = 0, handled = 0;
+    tmui::onAction(kit.context, "add", [&](Rml::Element&) { ++actions; });
+    Rml::ElementDocument* doc = screen(kit,
+        R"(<tm-empty-state id="e" icon="inbox" title="Nothing here yet" message="New ones show up here." action-text="Add one" action="add"/>
+           <div id="box"/>)");
+    Rml::Element* e = doc->GetElementById("e");
+    Rml::ElementList buttons;
+    e->GetElementsByTagName(buttons, "tm-button");
+    REQUIRE(buttons.size() == 1);
+    Rml::ElementList titles;
+    e->GetElementsByClassName(titles, "tm-empty-title");
+    REQUIRE(titles.size() == 1);
+
+    kit.click(titles[0]);
+    CHECK(actions == 0);
+    kit.click(buttons[0]);
+    CHECK(actions == 1);
+
+    tmui::EmptyState made(doc->GetElementById("box"), {.title = "No tickets", .actionText = "New ticket"}, [&] { ++handled; });
+    kit.update();
+    buttons.clear();
+    made.element()->GetElementsByTagName(buttons, "tm-button");
+    REQUIRE(buttons.size() == 1);
+    kit.click(buttons[0]);
+    CHECK(handled == 1);
+}
+
+TEST_CASE("tm-progress fills to its value, or runs without one; tm-loading has a spinner")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<div id="box" style="width: 200dp;"/>)");
+    Rml::Element* box = doc->GetElementById("box");
+    tmui::ProgressBar bar(box, 0.25f);
+    kit.update();
+    Rml::Element* fill = bar.element()->GetChild(0);
+    CHECK(fill->GetBox().GetSize(Rml::BoxArea::Border).x == doctest::Approx(50.f));
+    CHECK(bar.element()->GetBox().GetSize(Rml::BoxArea::Border).y == doctest::Approx(3.f));
+    CHECK_FALSE(bar.element()->IsClassSet("tm-indeterminate"));
+    bar.setProgress(std::nullopt);
+    kit.update();
+    CHECK(bar.element()->IsClassSet("tm-indeterminate"));
+    CHECK(bar.element()->GetNumChildren() == 1);
+
+    Rml::Element* loading = tmui::addLoading(box, "Loading");
+    kit.update();
+    Rml::ElementList spinners;
+    loading->GetElementsByClassName(spinners, "tm-spinner");
+    CHECK(spinners.size() == 1);
+    CHECK(loading->GetInnerRML().find("Loading") != std::string::npos);
+}
+
+TEST_CASE("surfaces: levels, glass, dividers, and clickable surfaces")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<div id="box"/>)");
+    Rml::Element* box = doc->GetElementById("box");
+    int clicks = 0;
+    Rml::Element* card = tmui::addSurface(box, {.level = tmui::SurfaceLevel::Raised, .onClick = [&] { ++clicks; }});
+    card->SetProperty("height", "40dp");
+    Rml::Element* well = tmui::addSurface(box, {.level = tmui::SurfaceLevel::Sunken, .border = false});
+    Rml::Element* glass = tmui::addGlass(box);
+    Rml::Element* line = tmui::addDivider(box);
+    kit.update();
+    CHECK(card->IsClassSet("tm-raised"));
+    CHECK(card->IsClassSet("tm-clickable"));
+    CHECK(card->GetChild(0)->IsClassSet("tm-tint"));
+    CHECK(well->IsClassSet("tm-sunken"));
+    CHECK(glass->GetChild(0)->IsClassSet("tm-noise"));
+    CHECK(line->IsClassSet("tm-divider"));
+    kit.click(card);
+    CHECK(clicks == 1);
 }

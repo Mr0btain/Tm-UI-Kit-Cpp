@@ -47,7 +47,10 @@ void onClick(Rml::Element* element, std::function<void()> handler);
  */
 bool focus(Rml::Element* element);
 
-/** Whether the element or one of its parents is disabled (has the tm-disabled class or a disabled attribute) */
+/**
+ * Whether the element or one of its parents is disabled (the tm-disabled class or a disabled attribute) or busy
+ * (loading="true"), so clicks on it shouldn't do anything
+ */
 bool isDisabled(const Rml::Element* element);
 
 /** Escapes text for use inside RML, so names like "Tom & Jerry <3" show as written */

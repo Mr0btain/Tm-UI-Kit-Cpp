@@ -1,6 +1,7 @@
 #include "tmui/components/Button.hpp"
 
 #include "Elements.hpp"
+#include "KitElement.hpp"
 #include "tmui/Kit.hpp"
 
 #include <RmlUi/Core.h>
@@ -19,56 +20,47 @@ std::string iconSource(std::string_view icon)
 namespace {
 
 /**
- * <tm-button>: a tint layer, an optional icon, then the label. Variant, size and disabled are attributes the
- * stylesheet reads (tm-components.rcss); this element only keeps the tint and icon children in place
+ * <tm-button> and <tm-icon-button>: a tint layer, then a spinner or the icon, the label, and a trailing icon.
+ * Variant, size, disabled and loading are attributes the stylesheet reads (tm-components.rcss)
  */
-class ElementButton final : public Rml::Element {
+class ElementButton final : public KitElement {
 public:
-    explicit ElementButton(const Rml::String& tag) : Rml::Element(tag)
-    {
-        SetClass("tm-clickable", true);
-        Rml::ElementPtr tint = Rml::Factory::InstanceElement(this, "div", "div", Rml::XMLAttributes());
-        tint->SetClass("tm-tint", true);
-        AppendChild(std::move(tint));
-    }
+    explicit ElementButton(const Rml::String& tag) : KitElement(tag) { SetClass("tm-clickable", true); }
 
 protected:
+    Names watched() const override
+    {
+        static constexpr const char* names[] = {"icon", "trailing-icon", "loading"};
+        return names;
+    }
+
+    void build() override
+    {
+        generated("div", "tm-tint");
+        if (flag(this, "loading"))
+            addIcon(this, "spinner", "tm-gen tm-spinner", firstOwnChild());
+        else if (const std::string icon = attribute(this, "icon"); !icon.empty())
+            addIcon(this, icon, "tm-gen tm-icon", firstOwnChild());
+        if (const std::string trailing = attribute(this, "trailing-icon"); !trailing.empty())
+            addIcon(this, trailing, "tm-gen tm-gen-end tm-icon tm-trailing");
+        SetClass("tm-has-trailing", !attribute(this, "trailing-icon").empty());
+    }
+
     void OnAttributeChange(const Rml::ElementAttributes& changed) override
     {
-        Rml::Element::OnAttributeChange(changed);
-        if (changed.count("icon"))
-            updateIcon(GetAttribute<Rml::String>("icon", ""));
-        if (changed.count("disabled") && HasAttribute("disabled") && IsPseudoClassSet("focus"))
+        KitElement::OnAttributeChange(changed);
+        if ((changed.count("disabled") || changed.count("loading")) && isDisabled(this) && IsPseudoClassSet("focus"))
             Blur();
     }
-
-private:
-    void updateIcon(const std::string& icon)
-    {
-        if (icon.empty()) {
-            if (icon_)
-                RemoveChild(icon_);
-            icon_ = nullptr;
-            return;
-        }
-        if (!icon_) {
-            Rml::ElementPtr svg = Rml::Factory::InstanceElement(this, "svg", "svg", Rml::XMLAttributes());
-            svg->SetClass("tm-icon", true);
-            Rml::Element* afterTint = GetNumChildren() > 1 ? GetChild(1) : nullptr;
-            icon_ = afterTint ? InsertBefore(std::move(svg), afterTint) : AppendChild(std::move(svg));
-        }
-        icon_->SetAttribute("src", iconSource(icon));
-    }
-
-    Rml::Element* icon_ = nullptr;
 };
 
 } // namespace
 
-void registerButton()
+void registerButtons()
 {
     static Rml::ElementInstancerGeneric<ElementButton> instancer;
     Rml::Factory::RegisterElementInstancer("tm-button", &instancer);
+    Rml::Factory::RegisterElementInstancer("tm-icon-button", &instancer);
 }
 
 } // namespace detail
@@ -93,19 +85,20 @@ const char* toString(Size size)
 }
 
 Button::Button(Rml::Element* parent, std::string_view text, const ButtonOptions& options)
+    : Component(create(parent, "tm-button"))
 {
-    if (!parent || !parent->GetOwnerDocument())
+    if (!element_)
         return;
-    Rml::ElementPtr element = parent->GetOwnerDocument()->CreateElement("tm-button");
-    element->SetAttribute("variant", Rml::String(toString(options.variant)));
-    element->SetAttribute("size", Rml::String(toString(options.size)));
+    setAttribute("variant", toString(options.variant));
+    setAttribute("size", toString(options.size));
     if (!options.icon.empty())
-        element->SetAttribute("icon", options.icon);
-    if (options.disabled)
-        element->SetAttribute("disabled", Rml::String());
+        setAttribute("icon", options.icon);
+    if (!options.trailingIcon.empty())
+        setAttribute("trailing-icon", options.trailingIcon);
     if (!options.action.empty())
-        element->SetAttribute("action", options.action);
-    element_ = parent->AppendChild(std::move(element));
+        setAttribute("action", options.action);
+    setDisabled(options.disabled);
+    setLoading(options.loading);
     setText(text);
 }
 
@@ -117,48 +110,77 @@ Button& Button::onClick(std::function<void()> handler)
 
 Button& Button::setText(std::string_view text)
 {
-    if (!element_)
-        return *this;
-    // Keep the tint and icon, replace the rest
-    for (int i = element_->GetNumChildren() - 1; i >= 0; --i) {
-        Rml::Element* child = element_->GetChild(i);
-        if (!child->IsClassSet("tm-tint") && !child->IsClassSet("tm-icon"))
-            element_->RemoveChild(child);
-    }
-    Rml::ElementPtr label = element_->GetOwnerDocument()->CreateElement("span");
-    label->SetClass("tm-button-label", true);
-    label->AppendChild(element_->GetOwnerDocument()->CreateTextNode(Rml::String(text)));
-    element_->AppendChild(std::move(label));
+    replaceText(text);
     return *this;
 }
 
 Button& Button::setDisabled(bool disabled)
 {
-    if (!element_)
-        return *this;
-    if (disabled)
-        element_->SetAttribute("disabled", Rml::String());
-    else
-        element_->RemoveAttribute("disabled");
+    if (element_)
+        detail::setFlag(element_, "disabled", disabled);
+    return *this;
+}
+
+Button& Button::setLoading(bool loading)
+{
+    if (element_)
+        detail::setFlag(element_, "loading", loading);
     return *this;
 }
 
 Button& Button::setVariant(Variant variant)
 {
-    if (element_)
-        element_->SetAttribute("variant", Rml::String(toString(variant)));
+    setAttribute("variant", toString(variant));
     return *this;
 }
 
 Button& Button::setIcon(std::string_view icon)
 {
-    if (!element_)
-        return *this;
     if (icon.empty())
-        element_->RemoveAttribute("icon");
+        removeAttribute("icon");
     else
-        element_->SetAttribute("icon", Rml::String(icon));
+        setAttribute("icon", icon);
     return *this;
+}
+
+IconButton::IconButton(Rml::Element* parent, std::string_view icon, std::string_view label, const IconButtonOptions& options)
+    : Component(create(parent, "tm-icon-button"))
+{
+    if (!element_)
+        return;
+    setAttribute("variant", toString(options.variant));
+    setAttribute("size", toString(options.size));
+    setAttribute("label", label);
+    if (!options.action.empty())
+        setAttribute("action", options.action);
+    setDisabled(options.disabled);
+    setAttribute("icon", icon);
+}
+
+IconButton& IconButton::onClick(std::function<void()> handler)
+{
+    tmui::onClick(element_, std::move(handler));
+    return *this;
+}
+
+IconButton& IconButton::setDisabled(bool disabled)
+{
+    if (element_)
+        detail::setFlag(element_, "disabled", disabled);
+    return *this;
+}
+
+ButtonRow::ButtonRow(Rml::Element* parent, const ButtonRowOptions& options, std::function<void()> onConfirm,
+    std::function<void()> onCancel)
+{
+    if (!parent)
+        return;
+    row = detail::addElement(parent, "div", "tm-button-row");
+    cancel = Button(row, options.cancelText, {.variant = Variant::Ghost, .size = options.size});
+    cancel.onClick(std::move(onCancel));
+    confirm = Button(row, options.confirmText,
+        {.variant = options.confirmVariant, .size = options.size, .disabled = !options.confirmEnabled, .loading = options.loading});
+    confirm.onClick(std::move(onConfirm));
 }
 
 } // namespace tmui

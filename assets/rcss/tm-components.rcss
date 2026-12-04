@@ -3,8 +3,18 @@
  * Kotlin kit's component code
  */
 
-/* --- TmButton: <tm-button variant="primary|secondary|ghost|danger" size="small|medium|large" icon="..."> --- */
-tm-button {
+/* --- Tones: tone="accent|success|warning|danger|neutral" (or a notice's kind) sets --tone and friends for the
+ * element and what's inside it --- */
+[tone=accent], tm-notice, tm-notice[kind=info] { --tone: var(--tm-accent); --on-tone: var(--tm-on-accent); --tone-soft: var(--tm-accent-soft); --tone-line: var(--tm-accent-line); }
+[tone=success], tm-notice[kind=success] { --tone: var(--tm-success); --on-tone: var(--tm-on-success); --tone-soft: var(--tm-success-soft); --tone-line: var(--tm-success-line); }
+[tone=warning], tm-notice[kind=warning] { --tone: var(--tm-warning); --on-tone: var(--tm-on-warning); --tone-soft: var(--tm-warning-soft); --tone-line: var(--tm-warning-line); }
+[tone=danger], tm-notice[kind=error] { --tone: var(--tm-danger); --on-tone: var(--tm-on-danger); --tone-soft: var(--tm-danger-soft); --tone-line: var(--tm-danger-line); }
+[tone=neutral] { --tone: var(--tm-neutral); --on-tone: var(--tm-on-neutral); --tone-soft: var(--tm-neutral-soft); --tone-line: var(--tm-neutral-line); }
+
+/* --- TmButton and TmIconButton: variant="primary|secondary|ghost|danger" size="small|medium|large" ---
+ * Each variant sets --fill, --ink (text, icon and tint) and --edge; the default is primary for tm-button and ghost
+ * for tm-icon-button */
+tm-button, tm-icon-button {
     display: inline-block;
     position: relative;
     box-sizing: border-box;
@@ -12,8 +22,9 @@ tm-button {
     /* One line, centered: the line fills the button inside its 1dp border */
     line-height: 38dp;
     padding: 0 var(--tm-control-medium-padding);
-    border: 1dp transparent;
+    border: 1dp var(--edge);
     border-radius: var(--tm-radius-control);
+    font-family: var(--tm-font-text);
     font-size: 14dp;
     font-weight: 500;
     white-space: nowrap;
@@ -21,41 +32,183 @@ tm-button {
     tab-index: auto;
     focus: auto;
     cursor: pointer;
-    background-color: var(--tm-accent);
-    color: var(--tm-on-accent);
+    background-color: var(--fill);
+    color: var(--ink);
+    --fill: var(--tm-accent);
+    --ink: var(--tm-on-accent);
+    --edge: transparent;
 }
-tm-button[size=small] { height: var(--tm-control-small-height); line-height: 30dp; padding: 0 var(--tm-control-small-padding); }
-tm-button[size=large] {
+tm-icon-button, tm-button[variant=ghost], tm-icon-button[variant=ghost] { --fill: transparent; --ink: var(--tm-text); --edge: transparent; }
+tm-button[variant=primary], tm-icon-button[variant=primary] { --fill: var(--tm-accent); --ink: var(--tm-on-accent); --edge: transparent; }
+tm-button[variant=secondary], tm-icon-button[variant=secondary] { --fill: var(--tm-surface-raised); --ink: var(--tm-text); --edge: var(--tm-outline); }
+tm-button[variant=danger], tm-icon-button[variant=danger] { --fill: var(--tm-danger); --ink: var(--tm-on-danger); --edge: transparent; }
+
+tm-button[size=small], tm-icon-button[size=small] { height: var(--tm-control-small-height); line-height: 30dp; padding: 0 var(--tm-control-small-padding); }
+/* Large uses the subtitle style */
+tm-button[size=large], tm-icon-button[size=large] {
     height: var(--tm-control-large-height);
     line-height: 50dp;
     padding: 0 var(--tm-control-large-padding);
     font-size: 16dp;
     font-weight: 600;
 }
-tm-button > .tm-tint { background-color: var(--tm-on-accent); }
-tm-button .tm-icon {
+
+tm-button > .tm-tint, tm-icon-button > .tm-tint { background-color: var(--ink); }
+tm-button .tm-icon, tm-button .tm-spinner, tm-icon-button .tm-icon {
     display: inline-block;
     vertical-align: middle;
     width: var(--tm-control-medium-icon);
     height: var(--tm-control-medium-icon);
-    margin-right: var(--tm-space-sm);
-    image-color: var(--tm-on-accent);
+    image-color: var(--ink);
 }
-tm-button[size=small] .tm-icon { width: var(--tm-control-small-icon); height: var(--tm-control-small-icon); }
-tm-button[size=large] .tm-icon { width: var(--tm-control-large-icon); height: var(--tm-control-large-icon); }
+tm-button .tm-icon, tm-button .tm-spinner { margin-right: var(--tm-space-sm); }
+tm-button[size=small] .tm-icon, tm-button[size=small] .tm-spinner, tm-icon-button[size=small] .tm-icon { width: var(--tm-control-small-icon); height: var(--tm-control-small-icon); }
+tm-button[size=large] .tm-icon, tm-button[size=large] .tm-spinner, tm-icon-button[size=large] .tm-icon { width: var(--tm-control-large-icon); height: var(--tm-control-large-icon); }
 
-tm-button[variant=secondary] { background-color: var(--tm-surface-raised); color: var(--tm-text); border-color: var(--tm-outline); }
-tm-button[variant=ghost] { background-color: transparent; color: var(--tm-text); }
-tm-button[variant=danger] { background-color: var(--tm-danger); color: var(--tm-on-danger); }
-tm-button[variant=secondary] > .tm-tint, tm-button[variant=ghost] > .tm-tint { background-color: var(--tm-text); }
-tm-button[variant=danger] > .tm-tint { background-color: var(--tm-on-danger); }
-tm-button[variant=secondary] .tm-icon, tm-button[variant=ghost] .tm-icon { image-color: var(--tm-text); }
-tm-button[variant=danger] .tm-icon { image-color: var(--tm-on-danger); }
+/* The trailing icon sits in the padding on the right, which grows to make room */
+tm-button.tm-has-trailing { padding-right: 42dp; }
+tm-button[size=small].tm-has-trailing { padding-right: 32dp; }
+tm-button[size=large].tm-has-trailing { padding-right: 50dp; }
+tm-button .tm-icon.tm-trailing {
+    position: absolute;
+    right: var(--tm-control-medium-padding);
+    top: 10dp;
+    margin-right: 0;
+}
+tm-button[size=small] .tm-icon.tm-trailing { right: var(--tm-control-small-padding); top: 7dp; }
+tm-button[size=large] .tm-icon.tm-trailing { right: var(--tm-control-large-padding); top: 15dp; }
 
-tm-button[disabled] { opacity: var(--tm-disabled-alpha); tab-index: none; focus: none; pointer-events: none; cursor: default; }
+/* Square, the icon in the middle */
+tm-icon-button { width: var(--tm-control-medium-height); padding: 0; }
+tm-icon-button[size=small] { width: var(--tm-control-small-height); padding: 0; }
+tm-icon-button[size=large] { width: var(--tm-control-large-height); padding: 0; }
+
+tm-button[disabled], tm-icon-button[disabled] { opacity: var(--tm-disabled-alpha); tab-index: none; focus: none; pointer-events: none; cursor: default; }
+tm-button[loading=true] { pointer-events: none; cursor: default; }
 
 /* A row of buttons, like TmButtonRow: end aligned, small gap */
-.tm-button-row { display: flex; flex-direction: row; justify-content: flex-end; gap: var(--tm-space-sm); }
+.tm-button-row { display: flex; flex-direction: row; justify-content: flex-end; align-items: center; gap: var(--tm-space-sm); }
+
+/* --- Spinner: an arc that turns, in the color of the text around it (or --ink in buttons) --- */
+@keyframes tm-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+.tm-spinner { animation: 0.9s linear infinite tm-spin; }
+
+/* --- TmBadge: <tm-badge tone="..." solid="true" dot="false">text</tm-badge> --- */
+tm-badge {
+    display: inline-block;
+    height: 22dp;
+    padding: 0 var(--tm-space-sm);
+    border-radius: var(--tm-radius-chip);
+    font-family: var(--tm-font-text);
+    font-size: 12dp;
+    font-weight: 400;
+    line-height: 22dp;
+    white-space: nowrap;
+    --tone: var(--tm-accent); --on-tone: var(--tm-on-accent); --tone-soft: var(--tm-accent-soft);
+    background-color: var(--tone-soft);
+    color: var(--tone);
+}
+tm-badge[solid=true] { background-color: var(--tone); color: var(--on-tone); }
+tm-badge > .tm-dot { margin-right: 6dp; background-color: var(--tone); }
+tm-badge[solid=true] > .tm-dot { background-color: var(--on-tone); }
+
+/* --- TmDot: <tm-dot tone="..."/>, or .tm-dot with a background color --- */
+tm-dot, .tm-dot {
+    display: inline-block;
+    vertical-align: middle;
+    width: 7dp;
+    height: 7dp;
+    border-radius: 4dp;
+}
+tm-dot { --tone: var(--tm-accent); background-color: var(--tone); }
+
+/* --- TmNotice: <tm-notice kind="info|success|warning|error" title="...">text</tm-notice> --- */
+tm-notice {
+    display: block;
+    position: relative;
+    padding: var(--tm-space-md) var(--tm-space-md) var(--tm-space-md) 38dp;
+    border: 1dp var(--tone-line);
+    border-radius: var(--tm-radius-control);
+    background-color: var(--tone-soft);
+    font-family: var(--tm-font-text);
+    font-size: 14dp;
+    line-height: 20dp;
+    color: var(--tm-text);
+}
+tm-notice.tm-has-title { color: var(--tm-text-muted); }
+tm-notice > .tm-notice-icon {
+    position: absolute;
+    left: var(--tm-space-md);
+    top: 13dp;
+    width: 18dp;
+    height: 18dp;
+    image-color: var(--tone);
+}
+.tm-notice-title { font-weight: 500; line-height: 18dp; color: var(--tm-text); margin-bottom: var(--tm-space-xxs); }
+
+/* --- TmEmptyState: <tm-empty-state icon title message action-text action/> --- */
+tm-empty-state {
+    display: block;
+    padding: var(--tm-space-xl);
+    text-align: center;
+    font-family: var(--tm-font-text);
+}
+tm-empty-state > .tm-empty-icon {
+    display: block;
+    width: 28dp;
+    height: 28dp;
+    margin: 0 auto var(--tm-space-sm) auto;
+    image-color: var(--tm-text-faint);
+}
+.tm-empty-title { font-size: 16dp; font-weight: 600; line-height: 22dp; color: var(--tm-text); }
+.tm-empty-message {
+    max-width: 360dp;
+    margin: var(--tm-space-sm) auto 0 auto;
+    font-size: 14dp;
+    line-height: 20dp;
+    color: var(--tm-text-muted);
+}
+.tm-empty-action { margin-top: var(--tm-space-lg); }
+
+/* --- TmLoading: <tm-loading text="..."/> --- */
+tm-loading { display: block; padding: var(--tm-space-xl); text-align: center; font-family: var(--tm-font-text); }
+.tm-loading-spinner { position: relative; width: 28dp; height: 28dp; margin: 0 auto; }
+.tm-loading-spinner > svg { position: absolute; top: 0; left: 0; width: 28dp; height: 28dp; }
+.tm-loading-track { image-color: var(--tm-hairline); }
+.tm-loading-spinner > .tm-spinner { image-color: var(--tm-accent); }
+.tm-loading-text { margin-top: var(--tm-space-md); font-size: 14dp; line-height: 20dp; color: var(--tm-text-muted); }
+
+/* --- TmProgressBar: <tm-progress value="0.4"/>, or without a value for one that runs on its own --- */
+@keyframes tm-progress-run {
+    from { left: -40%; }
+    to { left: 100%; }
+}
+tm-progress {
+    display: block;
+    position: relative;
+    height: 3dp;
+    overflow: hidden;
+    border-radius: 2dp;
+    background-color: var(--tm-hairline);
+}
+tm-progress > .tm-progress-fill {
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    width: 0;
+    background-color: var(--tm-accent);
+    border-radius: 2dp;
+    transition: width 0.2s cubic-out;
+}
+tm-progress.tm-indeterminate > .tm-progress-fill { width: 40%; animation: 1.4s cubic-in-out infinite tm-progress-run; }
+
+/* --- Surfaces from markup: a backdrop like body's, for previews and embedded screens --- */
+.tm-backdrop {
+    background-color: var(--tm-background);
+    decorator: radial-gradient(circle 70vw at 15% 5%, var(--tm-glow), transparent);
+}
 
 /* --- Overlays (tmui::Overlay): each is a document covering the window --- */
 body.tm-overlay {

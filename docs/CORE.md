@@ -83,10 +83,11 @@ There are three ways to react to input:
 - The wrappers' `onClick` and friends.
 - `tmui::listen(element, Rml::EventId::..., handler)` for any RmlUi event. The listener goes away with the element.
 
-Click handlers don't run for disabled elements (`disabled` attribute or `tm-disabled` class). Enter and Space activate
+Click handlers don't run for disabled elements (`disabled` attribute or `tm-disabled` class) or busy ones
+(`loading="true"`). Enter and Space activate
 whatever is focused, like a click.
 
-Phase 2 has `tm-button`, the menu and the dialog. Phase 3 adds the rest of the Kotlin kit's components in the same way.
+The components themselves are listed in [COMPONENTS.md](COMPONENTS.md).
 
 ## Hover, press and focus
 
@@ -115,7 +116,7 @@ tmui::confirm(context, {.title = "Delete ticket 1042?", .message = "This can't b
 
 auto dialog = tmui::Dialog::open(context, {.title = "Rename ticket", .dismissOnOutsideClick = false});
 dialog.content()->SetInnerRML("<input type='text' id='name'/>");
-dialog.addAction("Cancel", {.variant = tmui::Variant::Secondary}, [dialog]() mutable { dialog.close(); });
+dialog.addAction("Cancel", {.variant = tmui::Variant::Ghost}, [dialog]() mutable { dialog.close(); });
 ```
 
 Both are overlays (`tmui::Overlay`): each is a document over the whole window, and it is modal.

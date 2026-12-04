@@ -2,8 +2,13 @@
 
 namespace tmui::detail {
 
-void registerButton();
+void registerButtons();
+void registerFeedback();
 
-void registerElements() { registerButton(); }
+void registerElements()
+{
+    registerButtons();
+    registerFeedback();
+}
 
 } // namespace tmui::detail

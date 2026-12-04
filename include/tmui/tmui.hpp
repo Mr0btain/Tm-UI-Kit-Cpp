@@ -9,5 +9,8 @@
 #include "tmui/Theme.hpp"
 #include "tmui/Window.hpp"
 #include "tmui/components/Button.hpp"
+#include "tmui/components/Component.hpp"
 #include "tmui/components/Dialog.hpp"
+#include "tmui/components/Feedback.hpp"
 #include "tmui/components/Menu.hpp"
+#include "tmui/components/Surface.hpp"

@@ -4,6 +4,7 @@
 #include "tmui/Theme.hpp"
 
 #include "../components/Elements.hpp"
+#include "../components/KitElement.hpp"
 
 #include <RmlUi/Core.h>
 
@@ -71,7 +72,8 @@ private:
     {
         for (Rml::Element* element = target; element; element = element->GetParentNode()) {
             const Rml::Variant* action = element->GetAttribute("action");
-            if (!action)
+            // Elements like tm-empty-state hand their action to a button inside; only that button runs it
+            if (!action || element->IsClassSet("tm-action-forwarded"))
                 continue;
             if (isDisabled(element))
                 return;
@@ -226,7 +228,7 @@ bool focus(Rml::Element* element)
 bool isDisabled(const Rml::Element* element)
 {
     for (const Rml::Element* e = element; e; e = e->GetParentNode())
-        if (e->IsClassSet("tm-disabled") || e->HasAttribute("disabled"))
+        if (e->IsClassSet("tm-disabled") || e->HasAttribute("disabled") || detail::flag(e, "loading"))
             return true;
     return false;
 }

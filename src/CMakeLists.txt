@@ -7,9 +7,13 @@ add_library(tmui STATIC
     core/Resources.cpp
     core/Window.cpp
     components/Button.cpp
+    components/Component.cpp
     components/Dialog.cpp
     components/Elements.cpp
+    components/Feedback.cpp
+    components/KitElement.cpp
     components/Menu.cpp
+    components/Surface.cpp
     theme/Fonts.cpp
     theme/Theme.cpp
     "${TMUI_RMLUI_BACKENDS_DIR}/RmlUi_Platform_SDL.cpp"

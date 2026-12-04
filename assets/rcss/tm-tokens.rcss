@@ -20,18 +20,23 @@ body {
     --tm-accent: #7cc4ffff;
     --tm-on-accent: #0b2236ff;
     --tm-accent-soft: #7cc4ff29;
+    --tm-accent-line: #7cc4ff4d;
     --tm-success: #6fd39aff;
     --tm-on-success: #0a2a18ff;
     --tm-success-soft: #6fd39a29;
+    --tm-success-line: #6fd39a4d;
     --tm-warning: #f2b45aff;
     --tm-on-warning: #2e1d00ff;
     --tm-warning-soft: #f2b45a29;
+    --tm-warning-line: #f2b45a4d;
     --tm-danger: #f07a6aff;
     --tm-on-danger: #3a0e08ff;
     --tm-danger-soft: #f07a6a29;
+    --tm-danger-line: #f07a6a4d;
     --tm-neutral: #8a94a6ff;
     --tm-on-neutral: #161a20ff;
     --tm-neutral-soft: #8a94a629;
+    --tm-neutral-line: #8a94a64d;
     --tm-scrim: #00000099;
     --tm-scrollbar: #5f687380;
 

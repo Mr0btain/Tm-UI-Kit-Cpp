@@ -71,6 +71,8 @@ std::vector<std::pair<std::string, std::string>> Theme::variables() const
         vars.emplace_back("--tm-" + base, value.color.rcss());
         vars.emplace_back("--tm-on-" + base, value.on.rcss());
         vars.emplace_back("--tm-" + base + "-soft", value.soft.rcss());
+        // TmNotice's border: the tone at 30%
+        vars.emplace_back("--tm-" + base + "-line", Color{value.color.r, value.color.g, value.color.b, 77}.rcss());
     };
     color("--tm-background", c.background);
     color("--tm-glow", c.glow);

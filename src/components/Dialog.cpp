@@ -45,7 +45,7 @@ Button Dialog::addAction(std::string_view text, const ButtonOptions& options, st
 Dialog confirm(Rml::Context* context, const ConfirmOptions& options, std::function<void()> onConfirm)
 {
     Dialog dialog = Dialog::open(context, {.title = options.title, .description = options.message});
-    dialog.addAction(options.cancelText, {.variant = Variant::Secondary}, [dialog]() mutable { dialog.close(); });
+    dialog.addAction(options.cancelText, {.variant = Variant::Ghost}, [dialog]() mutable { dialog.close(); });
     dialog.addAction(options.confirmText, {.variant = options.destructive ? Variant::Danger : Variant::Primary},
         [dialog, onConfirm = std::move(onConfirm)]() mutable {
             dialog.close();
