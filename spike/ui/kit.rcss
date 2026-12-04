@@ -86,7 +86,8 @@ input.text, input.password {
     display: block;
     width: 100%;
     height: var(--tm-control-medium-height);
-    padding: 10dp var(--tm-space-md);
+    /* 40dp tall: 1dp border + 9dp padding + 20dp line, so nothing in the line (like the IME underline) is clipped */
+    padding: 9dp var(--tm-space-md);
     border: 1dp var(--tm-outline);
     border-radius: var(--tm-radius-control);
     background-color: var(--tm-surface-sunken);

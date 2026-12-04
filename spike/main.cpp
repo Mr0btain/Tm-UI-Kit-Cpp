@@ -7,6 +7,9 @@
 //   tm-spike --screenshot out.png     draw a few frames, save the last one, exit
 //   tm-spike --scroll 900             start with the list scrolled down by that many dp (for screenshots)
 //   tm-spike --bench                  scroll the list under the glass without vsync, report frame times, exit
+//   tm-spike --selftest [dir]         drive the UI with SDL events, check the results, save screenshots to dir
+
+#include "SelfTest.hpp"
 
 #include <tmui/Assets.hpp>
 #include <tmui/Theme.hpp>
@@ -21,6 +24,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <memory>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -31,6 +35,8 @@ struct Options {
     std::string screenshot;
     bool bench = false;
     bool simulateTouch = false;
+    bool selftest = false;
+    std::string selftestDir;
     float scroll = 0;
     tmui::ThemeSettings theme;
 };
@@ -55,6 +61,11 @@ Options parseArgs(int argc, char** argv)
             options.theme.font = argv[++i];
         else if (arg == "--scroll" && hasValue)
             options.scroll = std::stof(argv[++i]);
+        else if (arg == "--selftest") {
+            options.selftest = true;
+            if (hasValue && argv[i + 1][0] != '-')
+                options.selftestDir = argv[++i];
+        }
         else if (arg == "--simulate-touch")
             options.simulateTouch = true;
     }
@@ -224,8 +235,12 @@ int main(int argc, char** argv)
     } debuggerKey;
     document->AddEventListener(Rml::EventId::Keydown, &debuggerKey);
 
+    std::unique_ptr<SelfTest> selftest;
+    if (options.selftest)
+        selftest = std::make_unique<SelfTest>(window->sdlWindow(), context, document, theme, options.selftestDir);
+
     Rml::Element* scroller = document->GetElementById("scroller");
-    const bool automated = !options.screenshot.empty() || options.bench;
+    const bool automated = !options.screenshot.empty() || options.bench || options.selftest;
     constexpr int screenshotFrame = 30;
     constexpr int benchWarmup = 30;
     constexpr int benchFrames = 600;
@@ -233,6 +248,15 @@ int main(int argc, char** argv)
     int exitCode = 0;
 
     for (int frame = 0;; ++frame) {
+        std::string selftestShot;
+        if (selftest) {
+            if (selftest->done()) {
+                exitCode = selftest->report() == 0 ? 0 : 1;
+                break;
+            }
+            selftestShot = selftest->beforeFrame();
+        }
+
         if (!window->processEvents(context, !automated))
             break;
 
@@ -252,7 +276,7 @@ int main(int argc, char** argv)
         context->Render();
 
         const bool takeScreenshot = !options.screenshot.empty() && frame == screenshotFrame;
-        const bool saved = window->endFrame(takeScreenshot ? options.screenshot : std::string());
+        const bool saved = window->endFrame(takeScreenshot ? options.screenshot : selftestShot);
         const auto end = std::chrono::steady_clock::now();
 
         if (takeScreenshot) {

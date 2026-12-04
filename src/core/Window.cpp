@@ -181,6 +181,8 @@ Rml::SystemInterface* Window::systemInterface() { return &impl_->systemInterface
 
 Rml::RenderInterface* Window::renderInterface() { return impl_->renderer.get(); }
 
+SDL_Window* Window::sdlWindow() const { return impl_->window; }
+
 const char* Window::rendererName() const
 {
 #if defined(TMUI_RENDERER_DX12)

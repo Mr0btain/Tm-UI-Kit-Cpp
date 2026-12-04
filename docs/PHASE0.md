@@ -21,8 +21,31 @@ cmake --build --preset release
 ./build/release/spike/tm-spike
 ```
 
-Options: `--light`, `--solid` (reduce transparency), `--simulate-touch` (the mouse sends touch events),
-`--scroll <dp>`, `--screenshot <file.png>`, `--bench`. F8 opens RmlUi's debugger.
+Options: `--palette <id>`, `--font <id>`, `--light`, `--solid` (reduce transparency), `--simulate-touch` (the mouse
+sends touch events), `--scroll <dp>`, `--screenshot <file.png>`, `--bench`, `--selftest [dir]`. F8 opens RmlUi's
+debugger.
+
+## Self-test
+
+`tm-spike --selftest [dir]` drives the window with real SDL events and checks the results, saving screenshots to
+`dir` (GL3 only). It covers everything from SDL's events onward; the OS's own input method and touch driver still need
+a person (see below). CI runs it on every target.
+
+| Check | How |
+|---|---|
+| Hover tints a button 6% | mouse motion onto "Save customer", reads the tint's computed opacity |
+| Pressing tints it 12% | mouse button down |
+| Releasing clicks it once | mouse button up, counts click events |
+| Tab moves focus and shows the accent ring | Tab key; the next control is `:focus` with a 2dp accent border |
+| Clicking a text field and typing enters text | click, then a text input event |
+| IME composition shows in the field | a text editing event ("ni hao"), shown inline with an underline |
+| IME commit replaces the composition | an empty editing event plus text input ("你好") |
+| Touch drag scrolls the list | finger down, 10 moves, finger up; the list scrolls over 100px |
+| Touch tap picks a palette | finger tap on "Copper" |
+| Mouse click switches to light mode and restyles the page | click "Light"; the page background is Copper's light background |
+
+It found one bug: text fields were 2dp too short for their line, which clipped the IME composition underline. Fixed
+(9dp vertical padding).
 
 Building on Linux needs SDL3's dev packages; the list is in `ci.yml`. If some are missing, turn the matching SDL
 feature off, for example `-DSDL_X11_XCURSOR=OFF -DSDL_WAYLAND=OFF`.
@@ -65,10 +88,14 @@ feature off, for example `-DSDL_X11_XCURSOR=OFF -DSDL_WAYLAND=OFF`.
 ## Still to check before closing Phase 0
 
 - [ ] CI green on all five targets (needs a remote to push to)
-- [ ] DX12 on a real Windows x64 machine and a Windows arm64 machine: looks, blur, frame times
-- [ ] macOS: GL3 looks and frame times
-- [ ] IME: Japanese/Chinese input in the "Notes" field on Windows, macOS and Linux. The Linux build here has IBus off,
-      because its headers weren't installed
-- [ ] Touch: tap and drag to scroll on a real touch screen (or `--simulate-touch` for a first look)
-- [ ] Hover, press and keyboard focus feel right (only checked in code so far; screenshots don't show them)
+- [ ] DX12 on a real Windows x64 machine and a Windows arm64 machine: looks, blur, frame times, `--selftest`
+- [ ] macOS: GL3 looks, frame times, `--selftest`
+- [x] Input handling from SDL's events onward: hover, press, click, Tab focus, typing, IME composition and commit,
+      touch drag and tap (`--selftest`, passing on Linux with the GPU and with Mesa's software renderer)
+- [ ] IME with a real input method (Pinyin, Mozc/Anthy, Hangul) on Windows, macOS and Linux. Linux builds now have
+      IBus on
+- [ ] Touch on a real touch screen
+- [x] Hover, press and focus look right (selftest screenshots). Two things for Phase 2: the 2dp focus border widens
+      the control by 2px (draw the ring without changing layout), and clicking also shows the ring (Kotlin shows it
+      for keyboard focus only)
 - [ ] Decide: DX12 or GL3 on Windows, and whether any target needs reduce transparency on by default

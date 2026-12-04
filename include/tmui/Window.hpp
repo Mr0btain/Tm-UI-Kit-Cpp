@@ -3,6 +3,8 @@
 #include <memory>
 #include <string>
 
+struct SDL_Window;
+
 namespace Rml {
 class Context;
 class RenderInterface;
@@ -36,6 +38,9 @@ public:
 
     Rml::SystemInterface* systemInterface();
     Rml::RenderInterface* renderInterface();
+
+    /** The SDL window, for app code that needs SDL directly */
+    SDL_Window* sdlWindow() const;
 
     /** "DirectX 12" or "OpenGL 3.3" */
     const char* rendererName() const;
