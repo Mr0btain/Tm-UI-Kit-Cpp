@@ -174,6 +174,29 @@ app->platform().settings().set("last.folder", folder);
   links and files on other computers. `droppedPathsFromText` reads `text/uri-list`. The window uses both for what's
   dropped on it, then hands the paths to the drop zone underneath.
 
+## Keeping screens on the kit
+
+Colors, text sizes, corner radii and fonts belong in the kit, or in an app's own components built on it, so changing
+one there changes it everywhere (KitRules). `tools/tm_rules.py` checks an app's screens, and `tmui_check_rules` adds
+it as a test:
+
+```cmake
+tmui_check_rules(screens-use-the-kit PATHS ui src/screens)
+```
+
+It fails on:
+
+- hex, `rgb()`, `rgba()`, `hsl()` and named colors: use the theme's `var(--tm-...)` colors
+- `font-size`: use the text classes (`tm-display`, `tm-title`, `tm-subtitle`, `tm-body`, `tm-label`, `tm-caption`)
+- `border-radius` other than `var(--tm-radius-...)` or 0
+- `font-family` other than `var(--tm-font-text)` or `var(--tm-font-mono)`
+- in C++, `Rml::Colourb` made from numbers, and strings that are colors
+
+It reads RCSS files, `<style>` blocks and `style="..."` in RML, and `SetProperty("name", "value")` calls in C++,
+skipping comments. `#ids` in selectors aren't colors. Each problem is listed as `path:line reason`. When one comes
+up, use a kit component, or add one (to the kit, or as the app's own `Tm*` component with a gallery entry) and use
+that. The gallery is checked the same way.
+
 ## Scrolling
 
 `class="tm-scroll"` scrolls vertically and `tm-scroll-x` scrolls sideways too. Scrollbars are the kit's (TmScrollbar):

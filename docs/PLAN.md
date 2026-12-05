@@ -215,7 +215,7 @@ between runs. `openUrl` only opens http, https and mailto links.
 - **Visual tests:** render each gallery section off-screen to PNG and compare against committed reference images
   with a tolerance. Also produce side-by-side images with the Kotlin kit's `KitGalleryRenderTest` output for review.
   Skia and FreeType draw text slightly differently, so that comparison is reviewed by eye, not pass/fail.
-- **Rules checker:** `tools/tm_rules.py`, the port of `KitRules`, run from an app's tests or CI. It fails on hex or
+- **Rules checker (done, 5a):** `tools/tm_rules.py`, the port of `KitRules`, run from an app's tests or CI. It fails on hex or
   `rgb()` colors and `Rml::Colourb` literals in app code, hand-set `font-size` and `border-radius` in app RCSS, and
   `font-family` outside the kit. Apps add new things to the kit, or as their own `Tm*` component with a gallery
   entry, then use them.

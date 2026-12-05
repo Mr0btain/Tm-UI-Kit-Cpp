@@ -28,6 +28,12 @@ option(TMUI_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
 
 include(cmake/Dependencies.cmake)
 include(cmake/EmbedResources.cmake)
+include(cmake/Rules.cmake)
+
+# Before the folders, so the gallery's rules test is registered too
+if(TMUI_BUILD_TESTS)
+    enable_testing()
+endif()
 
 add_subdirectory(src)
 
@@ -40,6 +46,5 @@ if(TMUI_BUILD_GALLERY)
 endif()
 
 if(TMUI_BUILD_TESTS)
-    enable_testing()
     add_subdirectory(tests)
 endif()

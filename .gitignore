@@ -3,3 +3,7 @@ build/
 *.png
 !docs/**/*.png
 .idea/
+
+# Python caches
+__pycache__/
+*.pyc
