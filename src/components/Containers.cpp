@@ -74,10 +74,14 @@ public:
     using KitElement::KitElement;
 
 protected:
-    Names watched() const override
+    // The header row is only there with a title: built again when the title comes or goes, not when it changes
+    Names watched() const override { return {}; }
+
+    void OnAttributeChange(const Rml::ElementAttributes& changed) override
     {
-        static constexpr const char* names[] = {"title"};
-        return names;
+        KitElement::OnAttributeChange(changed);
+        if (changed.count("title") && attribute(this, "title").empty() == (header_ != nullptr))
+            requestRebuild();
     }
 
     void build() override

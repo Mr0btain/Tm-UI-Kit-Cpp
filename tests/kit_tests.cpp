@@ -975,9 +975,20 @@ TEST_CASE("tm-panel: a title row with slot=\"actions\" buttons, kept through a r
     kit.update();
     Rml::Element* rebuilt = panel.element()->GetChild(0);
     CHECK(doc->GetElementById("edit")->GetParentNode() == rebuilt);
+    // A new title changes the header in place
     panel.setTitle("Client");
     kit.update();
+    REQUIRE(panel.element()->GetChild(0) == rebuilt);
     CHECK(rebuilt->GetAttribute<Rml::String>("title", "") == "Client");
+    // No title, no header; a title again, a header again with the actions
+    panel.setTitle("");
+    kit.update();
+    CHECK(panel.element()->GetChild(0)->GetTagName() != "tm-pane-header");
+    panel.setTitle("Back again");
+    kit.update();
+    Rml::Element* again = panel.element()->GetChild(0);
+    REQUIRE(again->GetTagName() == "tm-pane-header");
+    CHECK(doc->GetElementById("edit")->GetParentNode() == again);
 
     Rml::Element* plain = doc->GetElementById("plain");
     CHECK(plain->GetNumChildren() == 1);

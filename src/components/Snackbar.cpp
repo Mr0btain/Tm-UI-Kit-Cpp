@@ -52,7 +52,8 @@ public:
     void dismiss(bool action)
     {
         Rml::Element* current = current_.get();
-        if (!current)
+        // Already going on the next update, after its button's click (which may be what called this)
+        if (!current || actionPressed_)
             return;
         SnackbarOptions options = std::move(shown_);
         RemoveChild(current);
@@ -74,6 +75,15 @@ protected:
     void OnUpdate() override
     {
         Rml::Element::OnUpdate();
+        if (actionPressed_) {
+            // Its button was pressed: the action already ran, so it only goes now, after that click was handled
+            actionPressed_ = false;
+            if (Rml::Element* current = current_.get())
+                RemoveChild(current);
+            current_.reset();
+            showNext();
+            return;
+        }
         if (!current_ || deadline_ < 0)
             return;
         const double left = deadline_ - now();
@@ -96,7 +106,7 @@ private:
         Entry entry = std::move(queue_.front());
         queue_.pop_front();
         clearBottomBar();
-        Rml::Element* snackbar = addSnackbar(this, entry.message, entry.options.actionLabel, [this] { dismiss(true); });
+        Rml::Element* snackbar = addSnackbar(this, entry.message, entry.options.actionLabel, [this] { pressAction(); });
         current_ = snackbar->GetObserverPtr();
         const double duration = seconds(entry.options);
         deadline_ = duration < 0 ? -1.0 : now() + duration;
@@ -105,6 +115,24 @@ private:
             context->RequestNextUpdate(duration < 0 ? 0 : duration);
         if (auto* document = GetOwnerDocument())
             document->PullToFront();
+    }
+
+    /**
+     * The action button was pressed: runs the action now, and takes the snackbar away on the next update. Removing it
+     * here would delete the button while its click is still being handled
+     */
+    void pressAction()
+    {
+        if (actionPressed_ || !current_)
+            return;
+        actionPressed_ = true;
+        deadline_ = -1.0;
+        SnackbarOptions options = std::move(shown_);
+        shown_ = {};
+        if (Rml::Context* context = GetContext())
+            context->RequestNextUpdate(0);
+        if (options.onAction)
+            options.onAction();
     }
 
     /** Above a bottom nav on screen, as TmPhoneShell puts its snackbar host above the bar */
@@ -136,6 +164,7 @@ private:
     Rml::ObserverPtr<Rml::Element> current_;
     SnackbarOptions shown_;
     double deadline_ = -1.0;
+    bool actionPressed_ = false;
 };
 
 RMLUI_RTTI_Define(ElementSnackbarHost)
