@@ -9,6 +9,7 @@
 #include <tmui/components/Containers.hpp>
 #include <tmui/components/Data.hpp>
 #include <tmui/components/Files.hpp>
+#include <tmui/Platform.hpp>
 #include <tmui/components/Navigation.hpp>
 #include <tmui/components/Dialog.hpp>
 #include <tmui/components/Feedback.hpp>
@@ -1558,4 +1559,70 @@ TEST_CASE("path field: Browse and the clear button, the error on the field's bor
     const Rml::Vector2f off = Kit::centerOf(doc->GetElementById("off"));
     CHECK_FALSE(tmui::dropFiles(kit.context, off.x, off.y, {"/x"}));
     CHECK_FALSE(tmui::dropFiles(kit.context, 790.f, 590.f, {"/x"}));
+}
+
+namespace {
+
+/** Answers pickers with what the test says, and keeps the last options */
+class FakePlatform final : public tmui::Platform {
+public:
+    void pickFiles(const tmui::PickOptions& options, std::function<void(std::vector<std::string>)> done) override
+    {
+        last = options;
+        done(answer.empty() ? std::vector<std::string>{} : std::vector<std::string>{answer});
+    }
+    void pickFolder(const tmui::PickOptions& options, std::function<void(std::string)> done) override
+    {
+        last = options;
+        done(answer);
+    }
+    void pickSaveFile(const tmui::PickOptions& options, std::function<void(std::string)> done) override
+    {
+        last = options;
+        done(answer);
+    }
+    std::string clipboardText() override { return {}; }
+    bool setClipboardText(std::string_view) override { return true; }
+    bool openUrl(std::string_view) override { return true; }
+    bool openPath(std::string_view) override { return true; }
+    tmui::SettingsStore& settings() override { return store; }
+
+    std::string answer;
+    tmui::PickOptions last;
+    tmui::MemorySettings store;
+};
+
+} // namespace
+
+TEST_CASE("path field: Browse opens the platform's picker in the current folder; a pick sets the path, cancelling doesn't")
+{
+    Kit kit;
+    FakePlatform fake;
+    tmui::setPlatform(&fake);
+    Rml::ElementDocument* doc = screen(kit, R"(<div id="host" style="width: 500dp;"/>)");
+    tmui::PathField folder(doc->GetElementById("host"), {.label = "Save to", .path = "/home/dana/Videos"});
+    tmui::PathField file(doc->GetElementById("host"), {.label = "ffmpeg"});
+    std::vector<std::string> changes;
+    folder.browseForFolder({.title = "Save converted videos to"}).onChange([&](const std::string& path) { changes.push_back(path); });
+    file.browseForFile({.filters = {{"Programs", "*"}}});
+    kit.update();
+
+    fake.answer = "/home/dana/Converted";
+    kit.click(byClass(folder.element(), "tm-path-browse").front());
+    CHECK(fake.last.startIn == "/home/dana/Videos");
+    CHECK(fake.last.title == "Save converted videos to");
+    CHECK(folder.path() == "/home/dana/Converted");
+    CHECK(changes == std::vector<std::string>{"/home/dana/Converted"});
+
+    fake.answer.clear();
+    kit.click(byClass(folder.element(), "tm-path-browse").front());
+    CHECK(folder.path() == "/home/dana/Converted");
+    CHECK(changes.size() == 1);
+
+    fake.answer = "/usr/bin/ffmpeg";
+    kit.click(byClass(file.element(), "tm-path-browse").front());
+    CHECK(fake.last.filters.size() == 1);
+    CHECK_FALSE(fake.last.many);
+    CHECK(file.path() == "/usr/bin/ffmpeg");
+    tmui::setPlatform(nullptr);
 }

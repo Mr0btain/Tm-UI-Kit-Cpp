@@ -333,12 +333,14 @@ tmui::Stepper(document->GetElementById("steps")).onSelect([&](int step) { openSt
 
 ```cpp
 tmui::PathField field(document->GetElementById("save-to"));
-field.onBrowse([&] { pickFolder(); });  // the app opens its own picker (Phase 4 adds tmui's)
+field.browseForFolder({.title = "Save converted videos to"}).onChange([&](const std::string& path) { save(path); });
+// or field.onBrowse([&] { ... }) to open a picker of the app's own
 tmui::DropZone(document->GetElementById("drop")).onDrop([&](const std::vector<std::string>& paths) { add(paths); });
 ```
 
 - The path is read only, since it's picked rather than typed. The × clears it and sends a change event with an
-  empty value.
+  empty value. `browseForFolder` and `browseForFile` open the platform's picker in the current folder; a pick sets
+  the path and sends a change event, cancelling changes nothing.
 - `tmui::App` gives drop zones the window's file drops (SDL's drop events): the zone under the pointer is
   outlined in the accent color with its hint while files are over it. Apps with their own loop call
   `dragFilesOver`, `dragFilesEnd` and `dropFiles`.

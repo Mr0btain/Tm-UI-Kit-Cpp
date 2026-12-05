@@ -41,6 +41,8 @@ struct Options {
     std::string screenshot;
     std::string press;
     bool live = false;
+    /** A theme flag or a screenshot: use the theme as given, rather than the one saved last time */
+    bool fixedTheme = false;
 };
 
 Options parseArgs(int argc, char** argv)
@@ -67,6 +69,8 @@ Options parseArgs(int argc, char** argv)
             options.press = argv[++i];
         else if (arg == "--live")
             options.live = true;
+        if (arg == "--palette" || arg == "--font" || arg == "--light" || arg == "--solid" || arg == "--screenshot")
+            options.fixedTheme = true;
     }
     return options;
 }
@@ -271,7 +275,7 @@ void buildLogDemo(tmui::App& app, Rml::ElementDocument* document)
 }
 
 /** Navigation and files: picks print, Browse fills in a path, drops list what came */
-void buildNavigationAndFilesDemo(Rml::ElementDocument* document)
+void buildNavigationAndFilesDemo(tmui::App& app, Rml::ElementDocument* document)
 {
     for (const char* id : {"rail-1", "rail-2", "bottom-nav"}) {
         tmui::Choice(document->GetElementById(id)).onSelect([document](const std::string& place) {
@@ -280,7 +284,20 @@ void buildNavigationAndFilesDemo(Rml::ElementDocument* document)
         });
     }
     tmui::PathField saveTo(document->GetElementById("save-to"));
-    saveTo.onBrowse([saveTo]() mutable { saveTo.setPath("/home/dana/Videos/Converted"); });
+    saveTo.browseForFolder({.title = "Save converted videos to"});
+    tmui::PathField(document->GetElementById("ffmpeg")).browseForFile({.title = "Find ffmpeg"}).onChange([](const std::string& path) {
+        std::printf("ffmpeg is %s\n", path.c_str());
+    });
+    // The app's platform each time, in case it's swapped
+    app.onAction("gallery:open-link", [&app](Rml::Element&) { app.platform().openUrl("https://github.com/Mr0btain/Tm-UI-Kit-Cpp"); });
+    app.onAction("gallery:show-folder", [&app, saveTo](Rml::Element&) {
+        if (!saveTo.path().empty())
+            app.platform().openPath(saveTo.path());
+    });
+    app.onAction("gallery:copy-path", [&app, saveTo](Rml::Element&) {
+        app.platform().setClipboardText(saveTo.path());
+        tmui::showSnackbar(app.context(), "Copied " + saveTo.path());
+    });
     tmui::DropZone(document->GetElementById("drop-zone")).onDrop([](const std::vector<std::string>& paths) {
         for (const std::string& path : paths)
             std::printf("Dropped %s\n", path.c_str());
@@ -352,6 +369,9 @@ int main(int argc, char** argv)
     appOptions.window.width = options.width;
     appOptions.window.height = options.height;
     appOptions.theme = options.theme;
+    appOptions.organization = "Tm";
+    appOptions.appName = "Tm-UI-Kit gallery";
+    appOptions.rememberTheme = !options.fixedTheme;
     auto app = tmui::App::create(appOptions);
     if (!app)
         return 1;
@@ -369,7 +389,7 @@ int main(int argc, char** argv)
     buildDialogDemos(*app);
     buildTablesDemo(document);
     buildLogDemo(*app, document);
-    buildNavigationAndFilesDemo(document);
+    buildNavigationAndFilesDemo(*app, document);
     app->onAction("gallery:add", [](Rml::Element&) { std::printf("Add one\n"); });
     document->Show();
 

@@ -146,6 +146,34 @@ Windows at least 600dp wide are `SizeClass::Wide`; narrower ones are `Compact`. 
 `app->onSizeClassChange(...)` reports changes. The app shell in Phase 3 uses it to pick between the nav rail and the
 bottom bar, like `TmAppShell(wide = ...)`.
 
+## Platform
+
+`tmui::Platform` is what the kit needs from the system: pickers, the clipboard, opening links and files, and
+settings. `tmui::App` makes the SDL one; `app->platform()` reaches it, and so does `tmui::platform()` from anywhere,
+which is how `PathField::browseForFolder` finds it. `app->setPlatform(...)` swaps the whole thing, say for the app's
+own pickers or a fake in tests.
+
+```cpp
+auto app = tmui::App::create({.organization = "Mr0btain", .appName = "Tuners Toolkit"});
+app->platform().pickFiles({.title = "Add videos", .filters = {{"Videos", "mkv;mp4"}}, .many = true},
+    [&](std::vector<std::string> paths) { add(paths); });   // on the UI thread; empty if cancelled
+app->platform().openUrl("https://example.com/help");
+app->platform().settings().set("last.folder", folder);
+```
+
+- **Pickers** are SDL's: the xdg portal (or zenity) on Linux, the system ones on Windows and macOS. They don't block:
+  the answer comes later on the UI thread, even though SDL may give it from another thread. One that answers after
+  the app has gone is dropped.
+- **`openUrl`** opens http, https and mailto links only, since other schemes can run programs. `openPath` opens a
+  local file or folder with its usual app.
+- **Settings** go in `SDL_GetPrefPath(organization, appName)/settings.txt` (on Linux,
+  `~/.local/share/<organization>/<appName>/`), a `key=value` a line, written again on every change through a temporary
+  file. With no `appName` they're kept in memory only. With `AppOptions::rememberTheme` (on by default) the app starts
+  with the theme saved last time and `applyTheme()` saves it, so `AppOptions::theme` is only the first run's.
+- **Dropped files:** `droppedPaths` turns `file:` URIs into local paths (`ep%201.mkv` is `ep 1.mkv`), and leaves out
+  links and files on other computers. `droppedPathsFromText` reads `text/uri-list`. The window uses both for what's
+  dropped on it, then hands the paths to the drop zone underneath.
+
 ## Scrolling
 
 `class="tm-scroll"` scrolls vertically and `tm-scroll-x` scrolls sideways too. Scrollbars are the kit's (TmScrollbar):

@@ -1,6 +1,7 @@
 #include "tmui/Window.hpp"
 
 #include "tmui/Resources.hpp"
+#include "tmui/Platform.hpp"
 #include "tmui/components/Files.hpp"
 
 #include "RmlUi_Platform_SDL.h"
@@ -287,8 +288,21 @@ bool Window::processEvents(Rml::Context* context, bool wait, bool* sawEvents)
             break;
         }
         case SDL_EVENT_DROP_FILE:
+            if (event.drop.data) {
+                // A path, though some systems hand over the file: URI as it came
+                const std::string data = event.drop.data;
+                if (data.compare(0, 5, "file:") == 0)
+                    for (std::string& path : droppedPaths({data}))
+                        impl_->dropped.push_back(std::move(path));
+                else
+                    impl_->dropped.push_back(data);
+            }
+            break;
+        case SDL_EVENT_DROP_TEXT:
+            // Some file managers drop text/uri-list as text; anything that isn't a local file (a link) is ignored
             if (event.drop.data)
-                impl_->dropped.emplace_back(event.drop.data);
+                for (std::string& path : droppedPathsFromText(event.drop.data))
+                    impl_->dropped.push_back(std::move(path));
             break;
         case SDL_EVENT_DROP_COMPLETE: {
             const float density = SDL_GetWindowPixelDensity(impl_->window);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "tmui/Platform.hpp"
 #include "tmui/components/Component.hpp"
 
 #include <functional>
@@ -49,6 +50,16 @@ public:
     PathField& onBrowse(std::function<void()> handler);
     /** After the × cleared the path */
     PathField& onClear(std::function<void()> handler);
+    /** After a pick or the × changed the path (empty when cleared) */
+    PathField& onChange(std::function<void(const std::string& path)> handler);
+
+    /**
+     * Makes Browse open tmui::platform()'s folder picker, in the current folder unless options.startIn says
+     * otherwise; a pick sets the path and sends a change event
+     */
+    PathField& browseForFolder(PickOptions options = {});
+    /** The same with the file picker (one file) */
+    PathField& browseForFile(PickOptions options = {});
 };
 
 /**

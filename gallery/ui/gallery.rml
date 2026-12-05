@@ -343,8 +343,8 @@
             <p class="tm-body tm-muted section-description">Picking files and folders, or dropping them in from the file manager</p>
             <div class="stack">
                 <tm-path-field id="save-to" label="Save to" placeholder="Next to each video" path="/home/dana/Videos/Converted"
-                               supporting="Browse opens the app's own picker" clearable="true"/>
-                <tm-path-field label="ffmpeg" path="/mnt/old-drive/ffmpeg" error="Not found there"/>
+                               supporting="Browse opens the system's folder picker" clearable="true"/>
+                <tm-path-field id="ffmpeg" label="ffmpeg" path="/mnt/old-drive/ffmpeg" error="Not found there"/>
             </div>
             <div class="split" style="margin-top: var(--tm-space-md);">
                 <tm-drop-zone id="drop-zone" hint="Drop to add">
@@ -353,6 +353,13 @@
                 <tm-drop-zone class="tm-drop-over" hint="Drop to add">
                     <div class="tm-surface drop-demo"><tm-empty-state title="With files dragged over it" message=""/></div>
                 </tm-drop-zone>
+            </div>
+            <div class="specimen"><p class="tm-caption">The platform: links, the file manager, the clipboard</p>
+                <div class="specimen-row">
+                    <tm-button variant="secondary" size="small" icon="external-link" action="gallery:open-link">Open the kit's page</tm-button>
+                    <tm-button variant="secondary" size="small" icon="folder" action="gallery:show-folder">Show the folder</tm-button>
+                    <tm-button variant="secondary" size="small" icon="copy" action="gallery:copy-path">Copy the path</tm-button>
+                </div>
             </div>
         </div>
 

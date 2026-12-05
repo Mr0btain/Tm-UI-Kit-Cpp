@@ -267,6 +267,64 @@ PathField& PathField::onClear(std::function<void()> handler)
     return *this;
 }
 
+PathField& PathField::onChange(std::function<void(const std::string& path)> handler)
+{
+    if (!element_ || !handler)
+        return *this;
+    listen(element_, Rml::EventId::Change, [element = element_, handler = std::move(handler)](Rml::Event& event) {
+        if (event.GetTargetElement() == element)
+            handler(event.GetParameter<Rml::String>("value", ""));
+    });
+    return *this;
+}
+
+namespace {
+
+/** Browse opens a picker; what's picked becomes the path */
+void browseWith(PathField& field, PickOptions options, bool folder)
+{
+    Rml::Element* element = field.element();
+    if (!element)
+        return;
+    field.onBrowse([handle = element->GetObserverPtr(), options = std::move(options), folder] {
+        Platform* platform = tmui::platform();
+        Rml::Element* element = handle.get();
+        if (!platform || !element)
+            return;
+        PickOptions pick = options;
+        if (pick.startIn.empty())
+            pick.startIn = detail::attribute(element, "path");
+        pick.many = false;
+        auto picked = [handle](std::string path) {
+            Rml::Element* element = handle.get();
+            if (path.empty() || !element)
+                return; // cancelled, or the field went while the picker was open
+            element->SetAttribute("path", path);
+            element->DispatchEvent(Rml::EventId::Change, {{"value", Rml::Variant(path)}});
+        };
+        if (folder)
+            platform->pickFolder(pick, std::move(picked));
+        else
+            platform->pickFiles(pick, [picked](std::vector<std::string> paths) {
+                picked(paths.empty() ? std::string() : std::move(paths.front()));
+            });
+    });
+}
+
+} // namespace
+
+PathField& PathField::browseForFolder(PickOptions options)
+{
+    browseWith(*this, std::move(options), true);
+    return *this;
+}
+
+PathField& PathField::browseForFile(PickOptions options)
+{
+    browseWith(*this, std::move(options), false);
+    return *this;
+}
+
 // --- DropZone ---
 
 DropZone::DropZone(Rml::Element* parent, std::string_view hint) : Component(create(parent, "tm-drop-zone"))

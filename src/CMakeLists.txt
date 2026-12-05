@@ -4,7 +4,9 @@ add_library(tmui STATIC
     core/App.cpp
     core/Kit.cpp
     core/Overlay.cpp
+    core/Platform.cpp
     core/Resources.cpp
+    core/SdlPlatform.cpp
     core/Window.cpp
     components/Button.cpp
     components/Component.cpp

@@ -2,6 +2,7 @@ add_executable(tmui-tests
     main.cpp
     theme_tests.cpp
     kit_tests.cpp
+    platform_tests.cpp
 )
 target_link_libraries(tmui-tests PRIVATE TmUiKit::tmui doctest::doctest)
 add_test(NAME tmui-tests COMMAND tmui-tests)

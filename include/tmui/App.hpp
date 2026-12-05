@@ -1,6 +1,7 @@
 #pragma once
 
 #include "tmui/Kit.hpp"
+#include "tmui/Platform.hpp"
 #include "tmui/Theme.hpp"
 #include "tmui/Window.hpp"
 
@@ -22,6 +23,14 @@ struct AppOptions {
     ThemeSettings theme;
     /** Windows at least this wide (dp) are SizeClass::Wide; narrower ones Compact */
     float wideFrom = 600.f;
+    /**
+     * Where settings are kept: SDL_GetPrefPath(organization, appName), like ~/.local/share/<organization>/<appName>
+     * on Linux. With no appName they're only kept while the app runs
+     */
+    std::string organization;
+    std::string appName;
+    /** Starts with the theme saved last time (theme above is only the first run's), and applyTheme saves it */
+    bool rememberTheme = true;
 };
 
 /** What frame() did */
@@ -67,9 +76,14 @@ public:
     Rml::Context* context() const;
     Window& window() const;
 
-    /** The theme; change it, then call applyTheme() */
+    /** The theme; change it, then call applyTheme() (which also saves it, with AppOptions::rememberTheme) */
     Theme& theme();
     void applyTheme();
+
+    /** Pickers, clipboard, links and settings. Also tmui::platform(), for components */
+    Platform& platform();
+    /** Swaps in another platform, like one with the app's own pickers */
+    void setPlatform(std::unique_ptr<Platform> platform);
 
     /** Loads an RML document (a file path or a resource like app://screens/home.rml) and shows it. Null on error */
     Rml::ElementDocument* loadDocument(const std::string& path, bool show = true);

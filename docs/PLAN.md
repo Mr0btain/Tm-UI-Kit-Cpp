@@ -203,6 +203,10 @@ pickers and parsing dropped text.
 `tmui::Platform` with the SDL3 implementation: file and folder pickers, OS file drop (and the dropped paths parsing,
 ported with its tests), clipboard, open URL, settings store. Apps can swap any of them for their own.
 
+Done; see [CORE.md](CORE.md#platform). Apps swap the whole platform rather than one service at a time. Added:
+save pickers, `openPath`, Windows paths and `text/uri-list` in the dropped paths parsing, and the theme remembered
+between runs. `openUrl` only opens http, https and mailto links.
+
 ### Phase 5: Gallery, tests and rules (1–2 weeks)
 
 - **Gallery app:** every component in every state, with palette, mode, font and reduce transparency pickers. Apps

@@ -5,6 +5,7 @@
 #include "tmui/App.hpp"
 #include "tmui/Kit.hpp"
 #include "tmui/Overlay.hpp"
+#include "tmui/Platform.hpp"
 #include "tmui/Resources.hpp"
 #include "tmui/Theme.hpp"
 #include "tmui/Window.hpp"
