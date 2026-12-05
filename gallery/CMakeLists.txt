@@ -4,7 +4,7 @@
 add_library(tmui_gallery STATIC Gallery.cpp)
 add_library(TmUiKit::gallery ALIAS tmui_gallery)
 target_include_directories(tmui_gallery PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(tmui_gallery PUBLIC TmUiKit::tmui PRIVATE RmlUi::Debugger)
+target_link_libraries(tmui_gallery PUBLIC TmUiKit::tmui PRIVATE RmlUi::Debugger SDL3::SDL3-static)
 
 file(GLOB_RECURSE TMUI_GALLERY_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ui/*")
 tmui_embed_resources(tmui_gallery NAME gallery ROOT "${CMAKE_CURRENT_SOURCE_DIR}/ui" FILES ${TMUI_GALLERY_FILES})

@@ -207,13 +207,13 @@ Done; see [CORE.md](CORE.md#platform). Apps swap the whole platform rather than 
 save pickers, `openPath`, Windows paths and `text/uri-list` in the dropped paths parsing, and the theme remembered
 between runs. `openUrl` only opens http, https and mailto links.
 
-### Phase 5: Gallery, tests and rules (1–2 weeks)
+### Phase 5: Gallery, tests and rules (1–2 weeks): done
 
 - **Gallery app (done, 5b):** every component in every state, with palette, mode, font and reduce transparency
   pickers. Apps add their own sections and palettes, as with `KitGallery(extraSections = ...)`: see
   [GALLERY.md](GALLERY.md).
 - **Unit tests:** password strength, highlight match, dropped paths, token generation.
-- **Visual tests:** render each gallery section off-screen to PNG and compare against committed reference images
+- **Visual tests (done, 5c; see [VISUAL_TESTS.md](VISUAL_TESTS.md)):** render each gallery section off-screen to PNG and compare against committed reference images
   with a tolerance. Also produce side-by-side images with the Kotlin kit's `KitGalleryRenderTest` output for review.
   Skia and FreeType draw text slightly differently, so that comparison is reviewed by eye, not pass/fail.
 - **Rules checker (done, 5a):** `tools/tm_rules.py`, the port of `KitRules`, run from an app's tests or CI. It fails on hex or

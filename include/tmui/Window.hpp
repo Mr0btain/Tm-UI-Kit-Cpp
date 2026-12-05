@@ -21,6 +21,16 @@ struct WindowOptions {
     bool resizable = true;
     // Off for benchmarks, so frame times aren't capped at the refresh rate
     bool vsync = true;
+    /**
+     * Physical pixels per dp, instead of the display's scale. For screenshots that must come out the same size on any
+     * machine; 0 follows the display
+     */
+    float scale = 0.f;
+    /**
+     * For screenshots that must match from run to run: a clock that moves 1/60 s each frame instead of real time (so
+     * animations are at the same point), and no mouse, keyboard or touch input (so nothing is hovered by chance)
+     */
+    bool reproducible = false;
 };
 
 /**

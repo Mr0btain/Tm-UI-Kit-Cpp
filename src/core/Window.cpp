@@ -33,10 +33,16 @@ using Renderer = RenderInterface_DX12;
 using Renderer = RenderInterface_GL3;
 #endif
 
-// RmlUi's SDL system interface, with paths joined so scheme:// resources (tm://, app://) resolve
+// RmlUi's SDL system interface, with paths joined so scheme:// resources (tm://, app://) resolve, and the
+// reproducible clock
 class SystemInterface final : public SystemInterface_SDL {
 public:
     using SystemInterface_SDL::SystemInterface_SDL;
+
+    /** Below zero, real time */
+    double fixedTime = -1.0;
+
+    double GetElapsedTime() override { return fixedTime >= 0.0 ? fixedTime : SystemInterface_SDL::GetElapsedTime(); }
 
     void JoinPath(Rml::String& translated, const Rml::String& documentPath, const Rml::String& path) override
     {
@@ -48,6 +54,7 @@ struct Window::Impl {
     explicit Impl(SDL_Window* window) : window(window), systemInterface(window) {}
 
     SDL_Window* window;
+    WindowOptions options;
     SystemInterface systemInterface;
     TextInputMethodEditor_SDL textInput;
     /** The paths of a file drop as they arrive, given to the drop zone at SDL_EVENT_DROP_COMPLETE */
@@ -82,7 +89,9 @@ SDL_Window* openSdlWindow(const WindowOptions& options, bool openGl)
         SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     }
 
-    const float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+    // A fixed scale gives the window exactly that many pixels per dp: sized in pixels, without the OS scaling it up
+    const bool fixedScale = options.scale > 0.f;
+    const float scale = fixedScale ? options.scale : SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
     SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, options.title.c_str());
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, SDL_WINDOWPOS_CENTERED);
@@ -91,7 +100,7 @@ SDL_Window* openSdlWindow(const WindowOptions& options, bool openGl)
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, int(float(options.height) * (scale > 0 ? scale : 1.f)));
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, openGl);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, options.resizable);
-    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, !fixedScale);
     SDL_Window* window = SDL_CreateWindowWithProperties(props);
     SDL_DestroyProperties(props);
 
@@ -174,6 +183,9 @@ std::unique_ptr<Window> Window::create(const WindowOptions& options)
     impl->renderer->SetViewport(width, height);
 
     Rml::SetTextInputHandler(&impl->textInput);
+    impl->options = options;
+    if (options.reproducible)
+        impl->systemInterface.fixedTime = 0.0;
 
     return std::unique_ptr<Window>(new Window(std::move(impl)));
 }
@@ -226,11 +238,22 @@ int Window::pixelHeight() const
 
 float Window::dpRatio() const
 {
+    if (impl_->options.scale > 0.f)
+        return impl_->options.scale;
     const float scale = SDL_GetWindowDisplayScale(impl_->window);
     return scale > 0.f ? scale : 1.f;
 }
 
 namespace {
+
+/** Mouse, keyboard, touch, pen and text input, which a reproducible window ignores */
+bool isUserInput(Uint32 type)
+{
+    return (type >= SDL_EVENT_KEY_DOWN && type < SDL_EVENT_JOYSTICK_AXIS_MOTION) ||
+           (type >= SDL_EVENT_FINGER_DOWN && type < SDL_EVENT_CLIPBOARD_UPDATE) ||
+           (type >= SDL_EVENT_PEN_PROXIMITY_IN && type < SDL_EVENT_CAMERA_DEVICE_ADDED) ||
+           (type >= SDL_EVENT_DROP_FILE && type < SDL_EVENT_AUDIO_DEVICE_ADDED);
+}
 
 // An event that only wakes processEvents, from wake()
 Uint32 wakeEventType()
@@ -253,6 +276,8 @@ bool Window::processEvents(Rml::Context* context, bool wait, bool* sawEvents)
     bool running = true;
     if (sawEvents)
         *sawEvents = false;
+    if (impl_->options.reproducible)
+        impl_->systemInterface.fixedTime += 1.0 / 60.0;
 
     SDL_Event event;
     bool hasEvent;
@@ -267,6 +292,10 @@ bool Window::processEvents(Rml::Context* context, bool wait, bool* sawEvents)
     while (hasEvent) {
         if (sawEvents)
             *sawEvents = true;
+        if (impl_->options.reproducible && isUserInput(event.type)) {
+            hasEvent = SDL_PollEvent(&event);
+            continue;
+        }
         switch (event.type) {
         case SDL_EVENT_QUIT:
             running = false;

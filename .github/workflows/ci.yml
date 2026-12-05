@@ -1,7 +1,7 @@
 # Builds the kit and the Phase 0 spike on every target: Windows x64 and arm64 (DirectX 12), Linux x64 and arm64
 # (OpenGL 3.3), and macOS as a universal binary (OpenGL 3.3). Linux also runs the spike's self-test (mouse, keyboard,
-# typing, IME, touch) and draws screenshots under Xvfb with Mesa's software renderer. Other targets try the same but
-# may have no GPU
+# typing, IME, touch), draws screenshots under Xvfb with Mesa's software renderer, and runs the visual tests. Other
+# targets try the same but may have no GPU
 name: CI
 
 on:
@@ -82,6 +82,12 @@ jobs:
           ${{ matrix.exe }} --selftest out/selftest | tee out/selftest.txt
           ${{ matrix.exe }} --screenshot out/dark.png
           ${{ matrix.exe }} --bench | tee out/bench.txt
+
+      # Gallery sections drawn with Mesa's software renderer and compared with tests/visual/reference. When they
+      # differ, the new pictures and the differences are in the visual-* artifact
+      - name: Visual tests (Linux)
+        if: runner.os == 'Linux'
+        run: python3 -I tools/visual_test.py --build build/${{ matrix.preset }} --out out/visual
 
       # Hosted Windows runners may have no DirectX 12 GPU; a real machine is the real check
       - name: Self-test and frame times (Windows, best effort)

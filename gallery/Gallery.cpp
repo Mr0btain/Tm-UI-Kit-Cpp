@@ -8,11 +8,13 @@
 
 #include <RmlUi/Core.h>
 #include <RmlUi/Debugger.h>
+#include <SDL3/SDL.h>
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <string>
@@ -35,6 +37,12 @@ struct Options {
     bool live = false;
     /** A theme flag or a screenshot: use the theme as given, rather than the one saved last time */
     bool fixedTheme = false;
+    /** Pixels per dp; 0 for the display's */
+    float scale = 0.f;
+    /** Only this section */
+    std::string only;
+    /** Grow or shrink the window to the content's height, for screenshots of whole sections */
+    bool fit = false;
 };
 
 Options parseArgs(int argc, char** argv)
@@ -61,6 +69,12 @@ Options parseArgs(int argc, char** argv)
             options.press = argv[++i];
         else if (arg == "--live")
             options.live = true;
+        else if (arg == "--scale" && hasValue)
+            options.scale = float(std::atof(argv[++i]));
+        else if (arg == "--only" && hasValue)
+            options.only = argv[++i];
+        else if (arg == "--fit")
+            options.fit = true;
         if (arg == "--palette" || arg == "--font" || arg == "--light" || arg == "--solid" || arg == "--screenshot")
             options.fixedTheme = true;
     }
@@ -244,10 +258,12 @@ void buildTablesDemo(Rml::ElementDocument* document)
 }
 
 /** A minute of a made up log, and a button that adds lines */
-void buildLogDemo(tmui::App& app, Rml::ElementDocument* document)
+void buildLogDemo(tmui::App& app, Rml::ElementDocument* document, bool reproducible)
 {
     using tmui::LogLevel;
-    const auto start = std::chrono::system_clock::now() - std::chrono::minutes(1);
+    // A fixed time for screenshots (2026-01-01 09:00 UTC), so they match from run to run
+    const auto start = reproducible ? std::chrono::system_clock::time_point(std::chrono::seconds(1767258000))
+                                    : std::chrono::system_clock::now() - std::chrono::minutes(1);
     struct Sample {
         LogLevel level;
         const char* tag;
@@ -357,6 +373,43 @@ bool fitHeaderSpace(Rml::ElementDocument* document)
 }
 
 
+/** Hides every section but [id] (hidden rather than removed: the demos still set them up). False if there's none */
+bool keepOnly(Rml::ElementDocument* document, const std::string& id)
+{
+    Rml::Element* sections = document->GetElementById("sections");
+    bool found = false;
+    for (int i = 0; i < sections->GetNumChildren(); ++i) {
+        Rml::Element* section = sections->GetChild(i);
+        if (section->GetId() == id)
+            found = true;
+        else
+            section->SetProperty("display", "none");
+    }
+    return found;
+}
+
+/** Sizes the window to the page's height, so a screenshot has all of it. True if it changed */
+bool fitHeight(tmui::App& app, Rml::ElementDocument* document)
+{
+    // The bottom of the sections plus the page's bottom padding: the scroller's own height never goes below the window's
+    Rml::Element* scroller = document->GetElementById("scroller");
+    Rml::Element* columns = document->GetElementById("columns");
+    const float bottom = columns->GetAbsoluteOffset(Rml::BoxArea::Border).y + columns->GetBox().GetSize(Rml::BoxArea::Border).y +
+                         scroller->GetScrollTop() + scroller->GetBox().GetEdge(Rml::BoxArea::Padding, Rml::BoxEdge::Bottom);
+    const int wanted = int(std::ceil(bottom));
+    const int now = app.window().pixelHeight();
+    if (wanted <= 0 || std::abs(wanted - now) <= 1)
+        return false;
+    // SDL sizes windows in its own units, which can differ from pixels
+    SDL_Window* window = app.window().sdlWindow();
+    int width = 0, height = 0;
+    SDL_GetWindowSize(window, &width, &height);
+    const float pixelsPerUnit = height > 0 ? float(now) / float(height) : 1.f;
+    SDL_SetWindowSize(window, width, int(std::ceil(float(wanted) / pixelsPerUnit)));
+    SDL_SyncWindow(window);
+    return true;
+}
+
 /** The gallery's page, with the app's stylesheets linked after the kit's */
 Rml::ElementDocument* loadPage(tmui::App& app, const tmui::GalleryOptions& options)
 {
@@ -424,6 +477,10 @@ int runGallery(int argc, char** argv, const GalleryOptions& galleryOptions)
     appOptions.window.title = galleryOptions.windowTitle;
     appOptions.window.width = options.width;
     appOptions.window.height = options.height;
+    appOptions.window.scale = options.scale;
+    // Screenshots come out the same each run: a fixed clock, and the mouse doesn't hover anything
+    const bool reproducible = !options.screenshot.empty();
+    appOptions.window.reproducible = reproducible;
     appOptions.theme = options.theme;
     appOptions.organization = galleryOptions.organization;
     appOptions.appName = galleryOptions.appName;
@@ -437,6 +494,10 @@ int runGallery(int argc, char** argv, const GalleryOptions& galleryOptions)
     if (!document)
         return 1;
     const auto extraSections = addExtraSections(document, galleryOptions);
+    if (!options.only.empty() && !keepOnly(document, options.only)) {
+        std::fprintf(stderr, "No section has the id %s\n", options.only.c_str());
+        return 1;
+    }
 
     Columns columns(document);
     Pickers pickers(*app, document, galleryOptions);
@@ -445,7 +506,7 @@ int runGallery(int argc, char** argv, const GalleryOptions& galleryOptions)
     buildListsDemo(document);
     buildDialogDemos(*app);
     buildTablesDemo(document);
-    buildLogDemo(*app, document);
+    buildLogDemo(*app, document, reproducible);
     buildNavigationAndFilesDemo(*app, document);
     app->onAction("gallery:add", [](Rml::Element&) { std::printf("Add one\n"); });
     for (const auto& [section, extra] : extraSections)
@@ -467,6 +528,8 @@ int runGallery(int argc, char** argv, const GalleryOptions& galleryOptions)
         columns.layout(widthDp());
         // Measured from the last frame's layout, so draw once more when it changes
         if (frame > 0 && fitHeaderSpace(document))
+            app->requestRedraw();
+        if (options.fit && frame > 0 && frame % 3 == 0 && frame < 20 && fitHeight(*app, document))
             app->requestRedraw();
         if (frame == 2 && !options.section.empty()) {
             if (Rml::Element* section = document->GetElementById(options.section)) {

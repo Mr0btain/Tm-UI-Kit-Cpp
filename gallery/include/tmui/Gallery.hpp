@@ -50,7 +50,11 @@ struct GalleryOptions {
  *     --palette ID --font ID --light --solid   the theme to start with (otherwise the last one picked)
  *     --size WxH                              window size in dp; narrow windows get one column
  *     --section ID                            start scrolled to a section
- *     --screenshot FILE                       draw a few frames, save the last one as a PNG, exit
+ *     --screenshot FILE                       draw a few frames, save the last one as a PNG, exit; with a fixed
+ *                                             clock and no input, so it's the same every run
+ *     --scale N                               N pixels per dp, rather than the display's
+ *     --only ID                               only that section
+ *     --fit                                   size the window to the page's height
  *     --press ACTION                          click the element with that action once it's up
  *     --live                                  read the gallery's own files from the source tree
  *

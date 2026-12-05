@@ -14,3 +14,15 @@ if(Python3_FOUND)
     add_test(NAME rules-checker COMMAND Python3::Interpreter -I "${PROJECT_SOURCE_DIR}/tools/test_tm_rules.py")
     add_test(NAME tokens-up-to-date COMMAND Python3::Interpreter -I "${PROJECT_SOURCE_DIR}/tools/gen_tokens.py" --check)
 endif()
+
+# Compares screenshots for the visual tests (tools/visual_test.py)
+add_executable(tm-image-diff visual/image_diff.cpp)
+target_link_libraries(tm-image-diff PRIVATE tmui_stb)
+
+# The visual tests need a display (or xvfb-run) and Mesa, so they're only a ctest test when asked for; CI runs
+# tools/visual_test.py itself on Linux
+option(TMUI_VISUAL_TESTS "Add the visual tests to ctest" OFF)
+if(TMUI_VISUAL_TESTS AND Python3_FOUND AND TARGET tm-gallery)
+    add_test(NAME visual COMMAND Python3::Interpreter -I "${PROJECT_SOURCE_DIR}/tools/visual_test.py"
+        --build "${PROJECT_BINARY_DIR}" --out "${PROJECT_BINARY_DIR}/visual")
+endif()
