@@ -1551,6 +1551,9 @@ TEST_CASE("path field: Browse and the clear button, the error on the field's bor
     CHECK(tmui::dropFiles(kit.context, at.x, at.y, {"/home/dana/a b.mkv", "/home/dana/Season 2"}));
     CHECK(dropped == std::vector<std::string>{"/home/dana/a b.mkv", "/home/dana/Season 2"});
     CHECK_FALSE(zone.element()->IsClassSet("tm-drop-over"));
+    // A newline is allowed in a file name, and mustn't split it in two
+    CHECK(tmui::dropFiles(kit.context, at.x, at.y, {"/home/dana/a\n/etc/passwd"}));
+    CHECK(dropped == std::vector<std::string>{"/home/dana/a\n/etc/passwd"});
 
     const Rml::Vector2f off = Kit::centerOf(doc->GetElementById("off"));
     CHECK_FALSE(tmui::dropFiles(kit.context, off.x, off.y, {"/x"}));

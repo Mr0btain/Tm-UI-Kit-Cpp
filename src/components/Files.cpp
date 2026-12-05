@@ -153,6 +153,16 @@ Rml::EventId dropEvent()
     return id;
 }
 
+/**
+ * The paths of the drop being dispatched. Events are dispatched synchronously, so listeners read them from here:
+ * passing them as one string would need a separator, and a file name can hold any character but '/' and NUL
+ */
+const std::vector<std::string>*& droppingPaths()
+{
+    static const std::vector<std::string>* paths = nullptr;
+    return paths;
+}
+
 /** The drop zone highlighted in each context */
 std::unordered_map<const Rml::Context*, Rml::ObserverPtr<Rml::Element>>& hovered()
 {
@@ -278,17 +288,9 @@ DropZone& DropZone::onDrop(std::function<void(const std::vector<std::string>& pa
     listen(element_, detail::dropEvent(), [element = element_, handler = std::move(handler)](Rml::Event& event) {
         if (event.GetTargetElement() != element)
             return; // an inner drop zone's
-        std::vector<std::string> paths;
-        const Rml::String joined = event.GetParameter<Rml::String>("paths", "");
-        std::size_t from = 0;
-        while (from <= joined.size()) {
-            const std::size_t end = std::min(joined.find('\n', from), joined.size());
-            if (end > from)
-                paths.push_back(joined.substr(from, end - from));
-            from = end + 1;
-        }
-        if (!paths.empty())
-            handler(paths);
+        const std::vector<std::string>* paths = detail::droppingPaths();
+        if (paths && !paths->empty())
+            handler(*paths);
     });
     return *this;
 }
@@ -313,13 +315,10 @@ bool dropFiles(Rml::Context* context, float x, float y, const std::vector<std::s
     Rml::Element* zone = detail::zoneAt(context, x, y);
     if (!zone || paths.empty())
         return false;
-    std::string joined;
-    for (const std::string& path : paths) {
-        if (!joined.empty())
-            joined += '\n';
-        joined += path;
-    }
-    zone->DispatchEvent(detail::dropEvent(), {{"paths", Rml::Variant(joined)}, {"count", Rml::Variant(int(paths.size()))}});
+    const std::vector<std::string>* previous = detail::droppingPaths();
+    detail::droppingPaths() = &paths;
+    zone->DispatchEvent(detail::dropEvent(), {{"count", Rml::Variant(int(paths.size()))}});
+    detail::droppingPaths() = previous;
     return true;
 }
 
