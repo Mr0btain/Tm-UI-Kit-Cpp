@@ -1,8 +1,9 @@
 # Tm-UI-Kit-Cpp
 
-A C++ port of [Tm-UI-Kit](https://github.com/Mr0btain/Tm-UI-Kit), so C++ apps get the same look: the Bench, Copper
-and Mono palettes, Barlow/Atkinson/JetBrains Mono type, glass floating layers and the `Tm*` components. Built on
-[RmlUi](https://github.com/mikke89/RmlUi) and SDL3, for Windows (x64, arm64), Linux (x64, arm64) and macOS.
+A C++ port of [Tm-UI-Kit](https://github.com/Mr0btain/Tm-UI-Kit) dony by AI. Mostly just to see how much of a performance
+increase we can get with out apps. C++ apps get the same look: the Bench, Copper and Mono palettes, Barlow/Atkinson/JetBrains
+Mono type, glass floating layers and the `Tm*` components. Built on [RmlUi](https://github.com/mikke89/RmlUi) and SDL3, for 
+Windows (x64, arm64), Linux (x64, arm64) and macOS.
 
 Version 0.1.0: the theme, the app framework, every Kotlin component, platform services (file pickers, clipboard,
 settings, drag and drop), the gallery and visual tests.
