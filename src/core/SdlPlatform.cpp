@@ -5,6 +5,8 @@
 #include <SDL3/SDL.h>
 
 #include <atomic>
+#include <cctype>
+#include <filesystem>
 #include <memory>
 
 namespace tmui {

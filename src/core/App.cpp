@@ -207,7 +207,7 @@ FrameResult App::frame(const FrameOptions& options)
 
     impl_->window->beginFrame();
     context->Render();
-    result.screenshotSaved = impl_->window->endFrame(options.screenshot);
+    result.screenshotSaved = impl_->window->endFrame(options.screenshot, options.screenshotHeight);
     result.rendered = true;
     return result;
 }

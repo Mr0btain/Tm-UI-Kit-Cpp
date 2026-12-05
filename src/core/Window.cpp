@@ -384,7 +384,8 @@ namespace {
 
 #if defined(TMUI_RENDERER_GL3)
 // Reads the window's back buffer and writes it to a PNG
-bool writeBackBuffer(const std::string& path, int width, int height)
+/** The window's pixels to a PNG; only the top [keep] rows when that's between 0 and the height */
+bool writeBackBuffer(const std::string& path, int width, int height, int keep)
 {
     using ReadPixels = void (*)(int, int, int, int, unsigned int, unsigned int, void*);
     using BindFramebuffer = void (*)(unsigned int, unsigned int);
@@ -407,20 +408,21 @@ bool writeBackBuffer(const std::string& path, int width, int height)
         for (size_t x = 3; x < stride; x += 4)
             row[x] = 255;
     }
-    return stbi_write_png(path.c_str(), width, height, 4, flipped.data(), int(stride)) != 0;
+    const int rows = keep > 0 && keep < height ? keep : height;
+    return stbi_write_png(path.c_str(), width, rows, 4, flipped.data(), int(stride)) != 0;
 }
 #endif
 
 } // namespace
 
-bool Window::endFrame(const std::string& screenshotPath)
+bool Window::endFrame(const std::string& screenshotPath, int screenshotHeight)
 {
     // RmlUi's renderer draws into its own framebuffers and copies to the window in EndFrame
     impl_->renderer->EndFrame();
     bool saved = false;
 #if defined(TMUI_RENDERER_GL3)
     if (!screenshotPath.empty())
-        saved = writeBackBuffer(screenshotPath, pixelWidth(), pixelHeight());
+        saved = writeBackBuffer(screenshotPath, pixelWidth(), pixelHeight(), screenshotHeight);
     SDL_GL_SwapWindow(impl_->window);
 #endif
     return saved;

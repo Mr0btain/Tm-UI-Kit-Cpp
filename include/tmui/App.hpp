@@ -50,6 +50,11 @@ struct FrameOptions {
     bool forceRender = false;
     /** Also write the frame to this PNG (OpenGL only for now) */
     std::string screenshot;
+    /**
+     * Keep only this many pixel rows from the top of the screenshot; 0 for all. Window managers can round a window's
+     * size, so pictures that must be an exact size crop a window that's at least that tall
+     */
+    int screenshotHeight = 0;
 };
 
 /**

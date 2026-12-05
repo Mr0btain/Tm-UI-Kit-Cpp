@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -388,23 +389,30 @@ bool keepOnly(Rml::ElementDocument* document, const std::string& id)
     return found;
 }
 
-/** Sizes the window to the page's height, so a screenshot has all of it. True if it changed */
-bool fitHeight(tmui::App& app, Rml::ElementDocument* document)
+/**
+ * Sizes the window to the page's height, so a screenshot has all of it, and sets [height] to it in pixels; the
+ * screenshot is cropped to that, since window managers may round the window's size up. True if it changed
+ */
+bool fitHeight(tmui::App& app, Rml::ElementDocument* document, int& height)
 {
     // The bottom of the sections plus the page's bottom padding: the scroller's own height never goes below the window's
     Rml::Element* scroller = document->GetElementById("scroller");
     Rml::Element* columns = document->GetElementById("columns");
     const float bottom = columns->GetAbsoluteOffset(Rml::BoxArea::Border).y + columns->GetBox().GetSize(Rml::BoxArea::Border).y +
                          scroller->GetScrollTop() + scroller->GetBox().GetEdge(Rml::BoxArea::Padding, Rml::BoxEdge::Bottom);
-    const int wanted = int(std::ceil(bottom));
+    // Rounded, not ceil'd: layouts land on whole pixels give or take a rounding error, which ceil would turn into a
+    // pixel more on one machine than another
+    const int wanted = int(std::lround(bottom));
     const int now = app.window().pixelHeight();
-    if (wanted <= 0 || std::abs(wanted - now) <= 1)
+    height = wanted;
+    // A window a little taller is fine: the screenshot is cropped
+    if (wanted <= 0 || (now >= wanted && now <= wanted + 2))
         return false;
     // SDL sizes windows in its own units, which can differ from pixels
     SDL_Window* window = app.window().sdlWindow();
-    int width = 0, height = 0;
-    SDL_GetWindowSize(window, &width, &height);
-    const float pixelsPerUnit = height > 0 ? float(now) / float(height) : 1.f;
+    int width = 0, units = 0;
+    SDL_GetWindowSize(window, &width, &units);
+    const float pixelsPerUnit = units > 0 ? float(now) / float(units) : 1.f;
     SDL_SetWindowSize(window, width, int(std::ceil(float(wanted) / pixelsPerUnit)));
     SDL_SyncWindow(window);
     return true;
@@ -524,12 +532,13 @@ int runGallery(int argc, char** argv, const GalleryOptions& galleryOptions)
     columns.layout(widthDp());
 
     int exitCode = 0;
+    int fittedHeight = 0;
     for (int frame = 0;; ++frame) {
         columns.layout(widthDp());
         // Measured from the last frame's layout, so draw once more when it changes
         if (frame > 0 && fitHeaderSpace(document))
             app->requestRedraw();
-        if (options.fit && frame > 0 && frame % 3 == 0 && frame < 20 && fitHeight(*app, document))
+        if (options.fit && frame > 0 && frame % 3 == 0 && frame < 20 && fitHeight(*app, document, fittedHeight))
             app->requestRedraw();
         if (frame == 2 && !options.section.empty()) {
             if (Rml::Element* section = document->GetElementById(options.section)) {
@@ -552,8 +561,10 @@ int runGallery(int argc, char** argv, const GalleryOptions& galleryOptions)
         const bool screenshot = !options.screenshot.empty() && frame == 30;
         if (!options.screenshot.empty()) {
             frameOptions.wait = false;
-            if (screenshot)
+            if (screenshot) {
                 frameOptions.screenshot = options.screenshot;
+                frameOptions.screenshotHeight = fittedHeight;
+            }
         }
         const tmui::FrameResult result = app->frame(frameOptions);
         if (!result.running)

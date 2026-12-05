@@ -6,6 +6,8 @@
 #include <RmlUi/Core.h>
 
 #include <cctype>
+#include <cstdlib>
+#include <memory>
 
 namespace tmui {
 

@@ -75,9 +75,9 @@ public:
     void beginFrame();
     /**
      * Shows the frame. With a [screenshotPath], also writes the frame to that PNG first and returns whether it
-     * worked (GL3 only for now, always false on DX12)
+     * worked (GL3 only for now, always false on DX12). A [screenshotHeight] keeps only that many rows from the top
      */
-    bool endFrame(const std::string& screenshotPath = {});
+    bool endFrame(const std::string& screenshotPath = {}, int screenshotHeight = 0);
 
     struct Impl;
 
