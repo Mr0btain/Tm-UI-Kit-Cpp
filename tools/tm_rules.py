@@ -15,7 +15,7 @@ The rules, in RCSS, in <style> and style="..." in RML, and in SetProperty("name"
   - no font-size: use the text classes (tm-title, tm-body, tm-caption, ...)
   - no border-radius other than var(--tm-radius-...) or 0
   - no font-family other than var(--tm-font-text) or var(--tm-font-mono)
-and in C++, no Rml::Colourb literals and no string that's a color.
+and in C++, no Rml::Colourb literals and no string that's a color (rgb(), or hex with a letter in it).
 """
 
 import argparse
@@ -177,7 +177,9 @@ SET_PROPERTY = re.compile(r"""\bSetProperty\s*\(\s*"([\w-]+)"\s*,\s*"((?:[^"\\]|
 # A Colourb made from numbers: Rml::Colourb(255, 0, 0), Colourb{...}, Rml::ColourbPremultiplied tint{...}
 COLOURB = re.compile(r"\bColourb(Premultiplied)?\s*(\w+\s*)?[({]")
 STRING_LITERAL = re.compile(r'"(?:[^"\\\n]|\\.)*"')
-COLOR_STRING = re.compile(r'"\s*(#[0-9a-fA-F]{3,8}|(rgba?|hsla?)\s*\([^"]*\))\s*"')
+# A string that's a color. Hex needs a letter in it, so numbers like "#1042" aren't taken for colors; colors given to
+# SetProperty are checked whatever they look like
+COLOR_STRING = re.compile(r'"\s*(#(?=[0-9]*[a-fA-F])[0-9a-fA-F]{3,8}|(rgba?|hsla?)\s*\([^"]*\))\s*"')
 
 
 def check_code(text):

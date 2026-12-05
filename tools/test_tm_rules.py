@@ -77,8 +77,9 @@ class CodeRules(unittest.TestCase):
             "   still the comment */ int x = 1'000;",                       # 11 fine
             'element->SetProperty("border-radius", "var(--tm-radius-pill)"); element->SetProperty("font-family", "Comic");',  # 12 font
             "Rml::ColourbPremultiplied tint{1, 2, 3, 4};",                  # 13 Colourb
+            'addTicket("#1042"); const char* shade = "rgb(1, 2, 3)";',      # 14 rgb(), but not the ticket number
         ])
-        self.assertEqual([2, 4, 5, 8, 12, 13], lines(tm_rules.check(code, ".cpp")))
+        self.assertEqual([2, 4, 5, 8, 12, 13, 14], lines(tm_rules.check(code, ".cpp")))
 
     def test_raw_strings_are_strings(self):
         code = 'auto rml = R"(<p style="color: red">x</p>)"; // R"( in a comment\nauto b = Rml::Colourb{};'

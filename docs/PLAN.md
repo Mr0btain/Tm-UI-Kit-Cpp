@@ -209,8 +209,9 @@ between runs. `openUrl` only opens http, https and mailto links.
 
 ### Phase 5: Gallery, tests and rules (1–2 weeks)
 
-- **Gallery app:** every component in every state, with palette, mode, font and reduce transparency pickers. Apps
-  add their own sections and palettes, as with `KitGallery(extraSections = ...)`.
+- **Gallery app (done, 5b):** every component in every state, with palette, mode, font and reduce transparency
+  pickers. Apps add their own sections and palettes, as with `KitGallery(extraSections = ...)`: see
+  [GALLERY.md](GALLERY.md).
 - **Unit tests:** password strength, highlight match, dropped paths, token generation.
 - **Visual tests:** render each gallery section off-screen to PNG and compare against committed reference images
   with a tolerance. Also produce side-by-side images with the Kotlin kit's `KitGalleryRenderTest` output for review.
