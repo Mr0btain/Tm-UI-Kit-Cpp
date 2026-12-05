@@ -1,6 +1,7 @@
 #include "tmui/Window.hpp"
 
 #include "tmui/Resources.hpp"
+#include "tmui/components/Files.hpp"
 
 #include "RmlUi_Platform_SDL.h"
 
@@ -14,6 +15,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 #if defined(TMUI_RENDERER_DX12)
@@ -47,6 +49,8 @@ struct Window::Impl {
     SDL_Window* window;
     SystemInterface systemInterface;
     TextInputMethodEditor_SDL textInput;
+    /** The paths of a file drop as they arrive, given to the drop zone at SDL_EVENT_DROP_COMPLETE */
+    std::vector<std::string> dropped;
     std::unique_ptr<Renderer> renderer;
 #if defined(TMUI_RENDERER_GL3)
     SDL_GLContext glContext = nullptr;
@@ -273,6 +277,28 @@ bool Window::processEvents(Rml::Context* context, bool wait, bool* sawEvents)
             impl_->renderer->SetViewport(event.window.data1, event.window.data2);
             RmlSDL::InputEventHandler(context, impl_->window, event);
             break;
+        // Files dragged in from the file manager, for TmDropZone
+        case SDL_EVENT_DROP_BEGIN:
+            impl_->dropped.clear();
+            break;
+        case SDL_EVENT_DROP_POSITION: {
+            const float density = SDL_GetWindowPixelDensity(impl_->window);
+            dragFilesOver(context, event.drop.x * density, event.drop.y * density);
+            break;
+        }
+        case SDL_EVENT_DROP_FILE:
+            if (event.drop.data)
+                impl_->dropped.emplace_back(event.drop.data);
+            break;
+        case SDL_EVENT_DROP_COMPLETE: {
+            const float density = SDL_GetWindowPixelDensity(impl_->window);
+            if (impl_->dropped.empty())
+                dragFilesEnd(context);
+            else
+                dropFiles(context, event.drop.x * density, event.drop.y * density, impl_->dropped);
+            impl_->dropped.clear();
+            break;
+        }
         case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
             context->SetDensityIndependentPixelRatio(dpRatio());
             break;

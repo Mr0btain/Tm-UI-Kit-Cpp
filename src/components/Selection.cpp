@@ -1,6 +1,7 @@
 #include "tmui/components/Selection.hpp"
 #include "tmui/components/Containers.hpp"
 
+#include "ChoiceElement.hpp"
 #include "KitElement.hpp"
 #include "tmui/Kit.hpp"
 #include "tmui/components/Menu.hpp"
@@ -10,8 +11,6 @@
 namespace tmui {
 
 namespace detail {
-
-namespace {
 
 std::optional<ToneName> toneFromString(const std::string& tone)
 {
@@ -41,6 +40,7 @@ std::vector<Option> readOptions(const Rml::Element* element)
         option.value = attribute(child, "value", option.label);
         option.dot = toneFromString(attribute(child, "tone"));
         option.badge = attribute(child, "badge");
+        option.icon = attribute(child, "icon");
         options.push_back(std::move(option));
     }
     return options;
@@ -54,8 +54,32 @@ void addOption(Rml::Element* parent, const Option& option)
         element->SetAttribute("tone", Rml::String(toString(*option.dot)));
     if (!option.badge.empty())
         element->SetAttribute("badge", option.badge);
+    if (!option.icon.empty())
+        element->SetAttribute("icon", option.icon);
     addText(element, option.label);
 }
+
+void pick(Rml::Element* element, const std::string& value)
+{
+    element->SetAttribute("value", value);
+    element->DispatchEvent(Rml::EventId::Change, {{"value", Rml::Variant(value)}});
+}
+
+void ChoiceElement::OnChildAdd(Rml::Element* child)
+{
+    KitElement::OnChildAdd(child);
+    if (child->GetParentNode() == this && child->GetTagName() == "tm-option" && !isBuilding())
+        requestRebuild();
+}
+
+void ChoiceElement::OnChildRemove(Rml::Element* child)
+{
+    KitElement::OnChildRemove(child);
+    if (child->GetParentNode() == this && child->GetTagName() == "tm-option" && !isBuilding())
+        requestRebuild();
+}
+
+namespace {
 
 void setText(Rml::Element* element, std::string_view text)
 {
@@ -65,32 +89,6 @@ void setText(Rml::Element* element, std::string_view text)
     else
         element->RemoveProperty("display");
 }
-
-void pick(Rml::Element* element, const std::string& value)
-{
-    element->SetAttribute("value", value);
-    element->DispatchEvent(Rml::EventId::Change, {{"value", Rml::Variant(value)}});
-}
-
-/** A control whose options are its <tm-option> children: builds again when they change */
-class ChoiceElement : public KitElement {
-public:
-    using KitElement::KitElement;
-
-protected:
-    void OnChildAdd(Rml::Element* child) override
-    {
-        KitElement::OnChildAdd(child);
-        if (child->GetParentNode() == this && child->GetTagName() == "tm-option" && !isBuilding())
-            requestRebuild();
-    }
-    void OnChildRemove(Rml::Element* child) override
-    {
-        KitElement::OnChildRemove(child);
-        if (child->GetParentNode() == this && child->GetTagName() == "tm-option" && !isBuilding())
-            requestRebuild();
-    }
-};
 
 /** <tm-dropdown>: a field-like well showing the picked option, opening a menu of all of them */
 class ElementDropdown final : public ChoiceElement {

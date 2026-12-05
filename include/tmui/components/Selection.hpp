@@ -22,6 +22,8 @@ struct Option {
     std::optional<ToneName> dot;
     /** A count after the label, for tabs (TmTabs' badges). <tm-option badge="12"> */
     std::string badge;
+    /** A kit icon name or SVG path, for the nav rail and bottom nav (TmNavItem's icon). <tm-option icon="home"> */
+    std::string icon;
 };
 
 /**

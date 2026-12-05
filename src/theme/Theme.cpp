@@ -94,6 +94,20 @@ std::vector<std::pair<std::string, std::string>> Theme::variables() const
     // TmScrollbar: textFaint at half alpha while idle
     color("--tm-scrollbar", {c.textFaint.r, c.textFaint.g, c.textFaint.b, 128});
     vars.emplace_back("--tm-font-text", font().family);
+    // TmTheme.terminal: the palette's dark colors whatever the mode (tools/gen_tokens.py writes the same defaults)
+    const Colors& t = terminalColors();
+    color("--tm-terminal-background", t.background);
+    color("--tm-terminal-surface-sunken", t.surfaceSunken);
+    color("--tm-terminal-hairline", t.hairline);
+    color("--tm-terminal-text", t.text);
+    color("--tm-terminal-text-muted", t.textMuted);
+    color("--tm-terminal-text-faint", t.textFaint);
+    for (const auto& [name, value] : {std::pair<const char*, const Tone*>{"accent", &t.accent}, {"success", &t.success},
+             {"warning", &t.warning}, {"danger", &t.danger}}) {
+        vars.emplace_back(std::string("--tm-terminal-") + name, value->color.rcss());
+        vars.emplace_back(std::string("--tm-terminal-") + name + "-soft", value->soft.rcss());
+    }
+    color("--tm-terminal-on-warning", t.warning.on);
     return vars;
 }
 

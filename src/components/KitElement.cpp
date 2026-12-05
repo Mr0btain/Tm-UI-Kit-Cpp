@@ -4,6 +4,8 @@
 
 #include <RmlUi/Core.h>
 
+#include <functional>
+
 namespace tmui::detail {
 
 Rml::Element* addElement(Rml::Element* parent, const char* tag, std::string_view classes, Rml::Element* before)
@@ -113,16 +115,22 @@ void KitElement::moveSlotted()
 
 void KitElement::unslot()
 {
-    // Back to the element, in order, so the next build finds them as its own children again
-    for (const auto& [container, name] : slots_) {
-        for (int i = 0; i < container->GetNumChildren();) {
-            Rml::Element* child = container->GetChild(i);
-            if (child->GetAttribute("slot"))
-                AppendChild(container->RemoveChild(child));
+    // Back to the element, in order, so the next build finds them as its own children again. They may have moved on
+    // into a slot of a kit element inside the container, so look below it too; generated ones stay where they are
+    std::vector<Rml::Element*> found;
+    std::function<void(Rml::Element*)> collect = [&](Rml::Element* parent) {
+        for (int i = 0; i < parent->GetNumChildren(); ++i) {
+            Rml::Element* child = parent->GetChild(i);
+            if (child->GetAttribute("slot") && !child->IsClassSet("tm-gen"))
+                found.push_back(child);
             else
-                ++i;
+                collect(child);
         }
-    }
+    };
+    for (const auto& [container, name] : slots_)
+        collect(container);
+    for (Rml::Element* child : found)
+        AppendChild(child->GetParentNode()->RemoveChild(child));
     slots_.clear();
 }
 

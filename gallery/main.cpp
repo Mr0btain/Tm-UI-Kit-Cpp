@@ -17,7 +17,10 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <memory>
 #include <cstdio>
 #include <string>
 #include <functional>
@@ -190,6 +193,100 @@ void buildDialogDemos(tmui::App& app)
     });
 }
 
+/** Tables and steps: a small table, a 10,000 row one in a lazy column, and the stepper */
+void buildTablesDemo(Rml::ElementDocument* document)
+{
+    static const std::vector<tmui::TableColumn> columns = {
+        {.title = "Number", .width = 112.f}, {.title = "Name"}, {.title = "State", .width = 136.f}, {.title = "Size", .width = 88.f, .end = true}};
+    struct State {
+        const char* label;
+        tmui::ToneName tone;
+    };
+    static const State states[] = {{"Ready", tmui::ToneName::Success}, {"Waiting", tmui::ToneName::Warning},
+        {"Failed", tmui::ToneName::Danger}, {"Archived", tmui::ToneName::Neutral}};
+    auto fillRow = [](tmui::TableRow& row, std::size_t i) {
+        char number[16];
+        std::snprintf(number, sizeof(number), "0x%X", unsigned(0x8000 + i * 0x40));
+        row.setText(0, number, true).setText(1, "Sample " + std::to_string(i + 1)).setText(3, std::to_string(16 * (i + 1)), true);
+        tmui::Badge(row.cell(2), states[i % 4].label, {.tone = states[i % 4].tone});
+    };
+
+    Rml::Element* table = document->GetElementById("sample-table");
+    tmui::addTableHeader(table, columns);
+    auto rows = std::make_shared<std::vector<tmui::TableRow>>();
+    for (std::size_t i = 0; i < 4; ++i) {
+        tmui::TableRow row(table, columns);
+        fillRow(row, i);
+        row.setSelected(i == 0);
+        row.onClick([rows, i] {
+            for (std::size_t j = 0; j < rows->size(); ++j)
+                (*rows)[j].setSelected(j == i);
+        });
+        rows->push_back(row);
+    }
+
+    Rml::Element* longTable = document->GetElementById("long-table");
+    tmui::addTableHeader(longTable, columns);
+    tmui::LazyColumn(longTable, {}).setRows(10000, 46.f, [fillRow](Rml::Element* element, std::size_t i) {
+        tmui::TableRow row = tmui::TableRow::fill(element, columns);
+        fillRow(row, i);
+    });
+
+    tmui::Stepper stepper(document->GetElementById("stepper"));
+    stepper.onSelect([stepper](int step) mutable { stepper.setReachable(std::max(step + 1, 2)); });
+}
+
+/** A minute of a made up log, and a button that adds lines */
+void buildLogDemo(tmui::App& app, Rml::ElementDocument* document)
+{
+    using tmui::LogLevel;
+    const auto start = std::chrono::system_clock::now() - std::chrono::minutes(1);
+    struct Sample {
+        LogLevel level;
+        const char* tag;
+        const char* message;
+        const char* stack;
+    };
+    static const Sample samples[] = {
+        {LogLevel::Info, "App", "Started", ""},
+        {LogLevel::Info, "Server", "Responding at http://0.0.0.0:8080", ""},
+        {LogLevel::Debug, "Database:Save", "Saved record 42, revision 4", ""},
+        {LogLevel::Warn, "Import", "Unknown keyword FOO on line 120, kept as is", ""},
+        {LogLevel::Info, "Notify", "Sent a message", ""},
+        {LogLevel::Error, "Mail", "Couldn't reach smtp.example.com",
+            "java.net.ConnectException: Connection refused\n\tat java.base/sun.nio.ch.Net.connect0(Native Method)"},
+        {LogLevel::Info, "Housekeeping", "Removed 3 expired sessions", ""},
+    };
+    std::vector<tmui::LogLine> lines;
+    for (std::size_t i = 0; i < std::size(samples); ++i)
+        lines.push_back({.sequence = std::int64_t(i + 1), .time = start + std::chrono::milliseconds(7300 * i),
+            .level = samples[i].level, .tag = samples[i].tag, .message = samples[i].message, .stackTrace = samples[i].stack});
+    tmui::LogTerminal log(document->GetElementById("log"));
+    log.setLines(std::move(lines));
+    app.onAction("gallery:log", [log](Rml::Element&) mutable {
+        static int count = 0;
+        log.append({.sequence = std::int64_t(100 + ++count), .time = std::chrono::system_clock::now(), .tag = "Gallery",
+            .message = "Line " + std::to_string(count) + " added"});
+    });
+}
+
+/** Navigation and files: picks print, Browse fills in a path, drops list what came */
+void buildNavigationAndFilesDemo(Rml::ElementDocument* document)
+{
+    for (const char* id : {"rail-1", "rail-2", "bottom-nav"}) {
+        tmui::Choice(document->GetElementById(id)).onSelect([document](const std::string& place) {
+            for (const char* other : {"rail-1", "rail-2", "bottom-nav"})
+                tmui::Choice(document->GetElementById(other)).setValue(place);
+        });
+    }
+    tmui::PathField saveTo(document->GetElementById("save-to"));
+    saveTo.onBrowse([saveTo]() mutable { saveTo.setPath("/home/dana/Videos/Converted"); });
+    tmui::DropZone(document->GetElementById("drop-zone")).onDrop([](const std::vector<std::string>& paths) {
+        for (const std::string& path : paths)
+            std::printf("Dropped %s\n", path.c_str());
+    });
+}
+
 /** Puts the sections into one column, or two on wide windows, keeping their order (KitGallery's layout) */
 class Columns {
 public:
@@ -270,6 +367,9 @@ int main(int argc, char** argv)
     buildSearchDemo(document);
     buildListsDemo(document);
     buildDialogDemos(*app);
+    buildTablesDemo(document);
+    buildLogDemo(*app, document);
+    buildNavigationAndFilesDemo(document);
     app->onAction("gallery:add", [](Rml::Element&) { std::printf("Add one\n"); });
     document->Show();
 

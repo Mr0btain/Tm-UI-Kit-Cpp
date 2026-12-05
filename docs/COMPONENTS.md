@@ -235,6 +235,114 @@ tmui::showSnackbar(context, "Ticket deleted", {.actionLabel = "Undo", .onAction 
 - `Dialog::setTitle` and `setDescription` change an open dialog. `ConfirmOptions::onCancel` runs on Cancel,
   Escape or a click outside.
 
+## Long lists (TmLazyColumn.kt)
+
+```cpp
+tmui::LazyColumn list(screen, {.stickToEnd = false});
+list.setRows(records.size(), 46.f, [&](Rml::Element* row, std::size_t i) {
+    row->SetInnerRML(tmui::escapeRml(records[i].name));
+});
+list.setCount(records.size()); // after adding some: rows on screen are made again
+list.scrollToIndex(500);
+```
+
+- Only the rows on screen (and 4 either side) have elements; they're made again as it scrolls, so a row's element
+  shouldn't hold state. Give it a height first (CSS, or flex in a column).
+- Heights have to be known up front: one for all rows, or a function of the index. There's no measuring.
+- `stickToEnd` follows new rows while it's scrolled to the bottom, like a log.
+
+## Tables and numbers (TmTable.kt, TmData.kt)
+
+```cpp
+const std::vector<tmui::TableColumn> columns = {
+    {.title = "Number", .width = 112.f}, {.title = "Name"}, {.title = "Size", .width = 88.f, .end = true}};
+tmui::addTableHeader(panel, columns);
+tmui::TableRow row(panel, columns);
+row.setText(0, "0x8000", true).setText(1, "Sample").setText(2, "16", true);
+row.onClick([&] { open(1); });
+// In a lazy column: tmui::TableRow::fill(element, columns) in the render function
+```
+
+```html
+<tm-stat-tile label="Open" value="18" icon="tool" caption="4 waiting" attention="true"/>
+<tm-count-bar label="Done" count="5" total="18" tone="success"/>
+<tm-key-value label="Address" value="0x0008_4F20" numeric="true"/>
+<tm-key-value label="State"><tm-badge tone="success">Ready</tm-badge></tm-key-value>
+```
+
+- Columns have a fixed `width` (dp) or share what's left by `weight`. `end` lines a column up on the right, for
+  numbers; `setText(i, text, true)` sets numbers in the monospace face. `cell(i)` takes anything else.
+- A stat tile's value shrinks in 2 dp steps (to 14 dp at least) when it doesn't fit, rather than being cut off.
+  `attention` turns it red.
+- A count bar's fill stops at the total.
+
+## Log terminal (TmLogTerminal.kt)
+
+```cpp
+tmui::LogTerminal log(screen, {.title = "app — server", .status = "Live"});
+log.setLines(lines);            // std::vector<tmui::LogLine>: sequence, time, level, tag, message, stack trace
+log.append(line);               // follows it while scrolled to the bottom
+log.setHighlight(searchText);   // marks matches, ignoring case
+```
+
+- Always on the palette's dark colors (`--tm-terminal-*`), in light mode too.
+- Lines don't wrap; it scrolls sideways. Stack traces go under their line.
+- Click selects a line, drag or Shift+click selects lines between, Ctrl+A all of them, Escape none. Ctrl+C (Cmd+C
+  on macOS) copies them as text, as `formatLogLine` writes them. `selectedText()` and `copySelection()` do the same
+  from code.
+- It's a lazy column inside, so 100,000 lines are fine.
+
+## Navigation (TmAppShell.kt, TmNavigation.kt, TmStepper.kt)
+
+```html
+<tm-app-shell value="main">
+    <tm-option value="main" icon="home">Main</tm-option>
+    <tm-option value="settings" icon="settings">Settings</tm-option>
+    <tm-list-row slot="footer" title="Dana W." subtitle="Admin" icon="user"/>
+    <div id="screen">...</div>
+</tm-app-shell>
+<tm-top-bar title="Main" subtitle="This device">
+    <tm-icon-button slot="navigation" icon="sidebar" label="Show or hide the sidebar"/>
+    <tm-icon-button icon="bell" label="Notifications"/>
+</tm-top-bar>
+<tm-stepper current="1" reachable="2"><tm-option>Open</tm-option><tm-option>Check</tm-option>...</tm-stepper>
+```
+
+```cpp
+tmui::AppShell shell(document->GetElementById("shell"));
+shell.onSelect([&](const std::string& place) { show(place); });
+tmui::Stepper(document->GetElementById("steps")).onSelect([&](int step) { openStep(step); });
+```
+
+- The app shell follows the size class: a nav rail beside the screen in wide windows (its top button expands it
+  to show labels), a bottom bar floating over the screen in compact ones. It doesn't know about routes: give it
+  the places and the open one, and listen for picks. Its other children are the screen.
+- `tm-nav-rail` and `tm-bottom-nav` work on their own too, as choices (`value`, change events). A rail's
+  `slot="header"` and `slot="footer"` children go above and below the places; `toggle="true"` adds the expand
+  button.
+- Snackbars sit above a bottom nav on screen.
+- Steps before `current` show a check. Those up to `reachable` can be opened; later ones can't.
+
+## Files (TmPathField.kt, TmDropZone.kt)
+
+```html
+<tm-path-field label="Save to" placeholder="Next to each video" path="/home/dana/Videos" clearable="true"
+               browse-action="pick-folder"/>
+<tm-drop-zone hint="Drop to add"><tm-empty-state title="No videos yet" message="Drop videos or folders here"/></tm-drop-zone>
+```
+
+```cpp
+tmui::PathField field(document->GetElementById("save-to"));
+field.onBrowse([&] { pickFolder(); });  // the app opens its own picker (Phase 4 adds tmui's)
+tmui::DropZone(document->GetElementById("drop")).onDrop([&](const std::vector<std::string>& paths) { add(paths); });
+```
+
+- The path is read only, since it's picked rather than typed. The × clears it and sends a change event with an
+  empty value.
+- `tmui::App` gives drop zones the window's file drops (SDL's drop events): the zone under the pointer is
+  outlined in the accent color with its hint while files are over it. Apps with their own loop call
+  `dragFilesOver`, `dragFilesEnd` and `dropFiles`.
+
 ## Screenshots (Linux arm64)
 
 | Dark, two columns | Messages | Light, Copper, reduce transparency, one column |
@@ -252,3 +360,11 @@ tmui::showSnackbar(context, "Ticket deleted", {.actionLabel = "Undo", .onAction 
 | Two step delete | Edit one value | Snackbar | Full screen |
 |---|---|---|---|
 | ![delete](phase3/dialog-delete.png) | ![edit](phase3/dialog-edit.png) | ![snackbar](phase3/dialog-snackbar.png) | ![full screen](phase3/dialog-fullscreen.png) |
+
+| Tables and steps | Numbers | Log terminal |
+|---|---|---|
+| ![tables](phase3/tables-dark.png) | ![numbers](phase3/numbers-dark.png) | ![logs](phase3/logs-dark.png) |
+
+| Navigation | Navigation, light | Files |
+|---|---|---|
+| ![navigation](phase3/navigation-dark.png) | ![navigation light](phase3/navigation-light.png) | ![files](phase3/files-dark.png) |

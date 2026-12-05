@@ -184,7 +184,10 @@ until it's dismissed.
 `TmPanel`, `TmPageHeader`, `TmListRow`, `TmTabs`, `TmScrollColumn`, `TmDialog`, `TmConfirmDialog`,
 `TmConfirmDeleteDialog`, `TmTextEditDialog`, `TmFullScreenDialog`, `TmSnackbarHost` and its queue.
 
-**3d. Data, navigation, files (1.5–2 weeks)**
+**3d. Data, navigation, files (1.5–2 weeks)**: done. Lazy columns need row heights up front (there's no
+measuring), so log lines don't wrap and are selected whole lines at a time. The stepper takes the last step that can
+be opened rather than a function. Drop zones already take the window's file drops through SDL; Phase 4 adds the
+pickers and parsing dropped text.
 - `TmLazyColumn`: a custom element that only creates rows on screen, for long lists.
 - `TmTable` taking a column and row model, `TmStatTile`, `TmCountBar`, `TmKeyValueRow`.
 - `TmLogTerminal` taking a generic `tmui::LogLine` (time, level, tag, message, stack trace) instead of Tm-AppLogger's

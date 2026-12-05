@@ -49,3 +49,9 @@ tm-segmented.picker { flex: 0 1 auto; min-width: 140dp; }
 .sticky-demo { padding: var(--tm-space-sm); decorator: horizontal-gradient(var(--tm-accent-soft) var(--tm-success-soft)); }
 .fullscreen-demo { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: var(--tm-space-sm); }
 .fullscreen-demo > .tm-icon { width: 48dp; height: 48dp; image-color: var(--tm-text-muted); }
+.table-demo { padding: var(--tm-space-sm); }
+#long-table tm-lazy-column { height: 220dp; }
+.nav-demo > * + * { margin-top: var(--tm-space-md); }
+.nav-demo .rails { display: flex; flex-direction: row; gap: var(--tm-space-md); height: 400dp; }
+.drop-demo { height: 160dp; display: flex; align-items: center; justify-content: center; }
+.drop-demo > tm-empty-state { flex: 1 1 auto; }

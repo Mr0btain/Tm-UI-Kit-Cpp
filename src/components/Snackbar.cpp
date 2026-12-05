@@ -6,6 +6,7 @@
 
 #include <RmlUi/Core.h>
 
+#include <algorithm>
 #include <deque>
 
 namespace tmui {
@@ -94,6 +95,7 @@ private:
             return;
         Entry entry = std::move(queue_.front());
         queue_.pop_front();
+        clearBottomBar();
         Rml::Element* snackbar = addSnackbar(this, entry.message, entry.options.actionLabel, [this] { dismiss(true); });
         current_ = snackbar->GetObserverPtr();
         const double duration = seconds(entry.options);
@@ -103,6 +105,31 @@ private:
             context->RequestNextUpdate(duration < 0 ? 0 : duration);
         if (auto* document = GetOwnerDocument())
             document->PullToFront();
+    }
+
+    /** Above a bottom nav on screen, as TmPhoneShell puts its snackbar host above the bar */
+    void clearBottomBar()
+    {
+        Rml::Context* context = GetContext();
+        Rml::ElementDocument* layer = GetOwnerDocument();
+        if (!context || !layer)
+            return;
+        float covered = 0.f;
+        for (int i = 0; i < context->GetNumDocuments(); ++i) {
+            Rml::ElementDocument* document = context->GetDocument(i);
+            if (document == layer || !document->IsVisible())
+                continue;
+            Rml::ElementList bars;
+            document->GetElementsByTagName(bars, "tm-bottom-nav");
+            for (Rml::Element* bar : bars)
+                if (bar->IsVisible(true) && bar->GetBox().GetSize().y > 0)
+                    covered = std::max(covered, float(context->GetDimensions().y) - bar->GetAbsoluteOffset(Rml::BoxArea::Border).y);
+        }
+        const float ratio = context->GetDensityIndependentPixelRatio();
+        if (covered > 0.f)
+            layer->SetProperty("padding-bottom", std::to_string(covered / ratio + 8.f) + "dp");
+        else
+            layer->RemoveProperty("padding-bottom");
     }
 
     std::deque<Entry> queue_;

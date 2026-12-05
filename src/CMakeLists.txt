@@ -9,12 +9,15 @@ add_library(tmui STATIC
     components/Button.cpp
     components/Component.cpp
     components/Containers.cpp
+    components/Data.cpp
     components/Dialog.cpp
     components/Elements.cpp
     components/Feedback.cpp
+    components/Files.cpp
     components/Inputs.cpp
     components/KitElement.cpp
     components/Menu.cpp
+    components/Navigation.cpp
     components/Selection.cpp
     components/Snackbar.cpp
     components/Surface.cpp

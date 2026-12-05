@@ -256,6 +256,106 @@
             </div>
         </div>
 
+        <div class="tm-surface section" id="tables">
+            <h2 class="tm-subtitle">Tables and steps</h2>
+            <p class="tm-body tm-muted section-description">Lists of records, and forms filled in order</p>
+            <div class="tm-surface tm-sunken table-demo" id="sample-table"/>
+            <div class="specimen"><p class="tm-caption">10,000 rows, only the ones on screen made (lazy column)</p>
+                <div class="tm-surface tm-sunken table-demo" id="long-table"/>
+            </div>
+            <div class="specimen"><p class="tm-caption">Stepper</p>
+                <tm-stepper id="stepper" current="1" reachable="2">
+                    <tm-option>Open</tm-option><tm-option>Check</tm-option><tm-option>Edit</tm-option>
+                    <tm-option>Review</tm-option><tm-option>Save</tm-option>
+                </tm-stepper>
+            </div>
+        </div>
+
+        <div class="tm-surface section" id="numbers">
+            <h2 class="tm-subtitle">Numbers</h2>
+            <p class="tm-body tm-muted section-description">Counts and values, with numbers in the monospace face</p>
+            <div class="split">
+                <tm-stat-tile label="Open" value="18" icon="tool" caption="4 waiting"/>
+                <tm-stat-tile label="Today" value="1,284" icon="file-text" caption="11 changes"/>
+                <tm-stat-tile label="Problems" value="3" icon="alert-triangle" caption="Need a look" attention="true"/>
+            </div>
+            <div class="specimen"><p class="tm-caption">A long amount shrinks to fit</p><div class="split">
+                <tm-stat-tile label="Owed" value="$1,284,500.75" caption="Across 312 invoices"/>
+                <div/><div/>
+            </div></div>
+            <div class="stack" style="margin-top: var(--tm-space-md);">
+                <tm-count-bar label="In progress" count="9" total="18" tone="warning"/>
+                <tm-count-bar label="On hold" count="4" total="18" tone="danger"/>
+                <tm-count-bar label="Done" count="5" total="18" tone="success"/>
+            </div>
+            <div class="tm-divider" style="margin: var(--tm-space-md) 0;"/>
+            <tm-key-value label="Name" value="Sample record"/>
+            <tm-key-value label="Address" value="0x0008_4F20" numeric="true"/>
+            <tm-key-value label="State"><tm-badge tone="success">Ready</tm-badge></tm-key-value>
+        </div>
+
+        <div class="tm-surface section" id="logs">
+            <h2 class="tm-subtitle">Log terminal</h2>
+            <p class="tm-body tm-muted section-description">A log as it's written, always on the palette's dark colors. Click or drag to select lines, Ctrl+C copies</p>
+            <div class="stack">
+                <tm-log-terminal id="log" title="app — server" status="Live" highlight="smtp" style="height: 220dp;"/>
+                <tm-log-terminal title="app — this device" status="Paused" live="false" style="height: 90dp;"/>
+                <div class="specimen-row"><tm-button variant="secondary" size="small" action="gallery:log">Add a line</tm-button></div>
+            </div>
+        </div>
+
+        <div class="tm-surface section" id="navigation">
+            <h2 class="tm-subtitle">Navigation</h2>
+            <p class="tm-body tm-muted section-description">Glass bars that float over the screen</p>
+            <div class="nav-demo">
+                <tm-top-bar title="Main" subtitle="This device">
+                    <tm-icon-button slot="navigation" icon="sidebar" label="Show or hide the sidebar"/>
+                    <tm-icon-button icon="bell" label="Notifications"/>
+                </tm-top-bar>
+                <div class="rails">
+                    <tm-nav-rail value="main" id="rail-1">
+                        <tm-option value="main" icon="home">Main</tm-option>
+                        <tm-option value="screen" icon="monitor">Screen</tm-option>
+                        <tm-option value="files" icon="file-text">Files</tm-option>
+                        <tm-option value="archive" icon="archive">Archive</tm-option>
+                        <tm-option value="settings" icon="settings">Settings</tm-option>
+                    </tm-nav-rail>
+                    <tm-nav-rail value="main" expanded="true" toggle="true" id="rail-2">
+                        <tm-option value="main" icon="home">Main</tm-option>
+                        <tm-option value="screen" icon="monitor">Screen</tm-option>
+                        <tm-option value="files" icon="file-text">Files</tm-option>
+                        <tm-option value="archive" icon="archive">Archive</tm-option>
+                        <tm-option value="settings" icon="settings">Settings</tm-option>
+                        <tm-list-row slot="footer" title="Dana W." subtitle="Admin" icon="user"/>
+                    </tm-nav-rail>
+                </div>
+                <tm-bottom-nav value="main" id="bottom-nav">
+                    <tm-option value="main" icon="home">Main</tm-option>
+                    <tm-option value="screen" icon="monitor">Screen</tm-option>
+                    <tm-option value="files" icon="file-text">Files</tm-option>
+                    <tm-option value="archive" icon="archive">Archive</tm-option>
+                </tm-bottom-nav>
+            </div>
+        </div>
+
+        <div class="tm-surface section" id="files">
+            <h2 class="tm-subtitle">Files</h2>
+            <p class="tm-body tm-muted section-description">Picking files and folders, or dropping them in from the file manager</p>
+            <div class="stack">
+                <tm-path-field id="save-to" label="Save to" placeholder="Next to each video" path="/home/dana/Videos/Converted"
+                               supporting="Browse opens the app's own picker" clearable="true"/>
+                <tm-path-field label="ffmpeg" path="/mnt/old-drive/ffmpeg" error="Not found there"/>
+            </div>
+            <div class="split" style="margin-top: var(--tm-space-md);">
+                <tm-drop-zone id="drop-zone" hint="Drop to add">
+                    <div class="tm-surface drop-demo"><tm-empty-state icon="upload" title="No videos yet" message="Drop videos or folders here"/></div>
+                </tm-drop-zone>
+                <tm-drop-zone class="tm-drop-over" hint="Drop to add">
+                    <div class="tm-surface drop-demo"><tm-empty-state title="With files dragged over it" message=""/></div>
+                </tm-drop-zone>
+            </div>
+        </div>
+
         <div class="tm-surface section" id="colors">
             <h2 class="tm-subtitle">Colors</h2>
             <p class="tm-body tm-muted section-description">The current theme's layers and tones</p>
