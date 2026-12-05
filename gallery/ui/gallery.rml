@@ -160,6 +160,12 @@
                 <tm-notice kind="warning" title="Running low">Only 2 left.</tm-notice>
                 <tm-notice kind="error" title="Couldn't reach the server">Check the address in Settings, then try again.</tm-notice>
             </div>
+            <div class="specimen"><p class="tm-caption">Snackbar</p>
+                <div class="specimen-row">
+                    <div class="tm-snackbar tm-glass"><div class="tm-noise"/><p class="tm-snackbar-text">Record saved</p><tm-button variant="ghost" size="small">Undo</tm-button></div>
+                    <tm-button variant="secondary" action="gallery:snackbar">Show one</tm-button>
+                </div>
+            </div>
             <div class="specimen"><p class="tm-caption">Progress</p>
                 <div class="stack">
                     <tm-progress/>
@@ -173,6 +179,80 @@
                 <div class="tm-surface tm-sunken">
                     <tm-loading text="Loading"/>
                 </div>
+            </div>
+        </div>
+
+        <div class="tm-surface section" id="lists">
+            <h2 class="tm-subtitle">Lists and tabs</h2>
+            <p class="tm-body tm-muted section-description">Rows for lists and settings, tabs over them</p>
+            <tm-tabs value="people" id="list-tabs">
+                <tm-option value="people">People</tm-option>
+                <tm-option value="items" badge="12">Items</tm-option>
+                <tm-option value="history">History</tm-option>
+            </tm-tabs>
+            <div class="stack" id="people-rows" style="margin-top: var(--tm-space-sm);">
+                <tm-list-row title="Dana Whitfield" subtitle="2 items, last seen 1w ago" icon="user" clickable="true"><span class="tm-caption tm-muted">1 open</span></tm-list-row>
+                <tm-list-row title="Marcus Oyelaran" subtitle="3 items, last seen 2w ago" icon="user" clickable="true" selected="true"><span class="tm-caption tm-muted">2 open</span></tm-list-row>
+                <tm-list-row title="Priya Raman" subtitle="4 items, last seen 3w ago" icon="user" clickable="true"><span class="tm-caption tm-muted">3 open</span></tm-list-row>
+            </div>
+            <div class="specimen"><p class="tm-caption">Scroll column, for panels that might not fit</p>
+                <div class="tm-scroll-column" style="height: 96dp;">
+                    <p class="tm-body">First</p><p class="tm-body">Second</p><p class="tm-body">Third</p>
+                    <p class="tm-body">Fourth</p><p class="tm-body">Fifth</p><p class="tm-body">Sixth</p>
+                </div>
+            </div>
+            <div class="specimen"><p class="tm-caption">Settings</p>
+                <tm-switch-row title="Remember login" subtitle="Save username and password after logging in" icon="lock" checked="true"/>
+                <tm-list-row title="Start tab" subtitle="Tab shown on start" icon="home" clickable="true"><span class="tm-body tm-muted">People</span></tm-list-row>
+                <tm-switch-row title="Sync over cellular" subtitle="Turned off by an admin" icon="refresh-cw" disabled="disabled"/>
+            </div>
+        </div>
+
+        <div class="tm-surface section" id="panels">
+            <h2 class="tm-subtitle">Panels and headers</h2>
+            <p class="tm-body tm-muted section-description">Page headers, cards that group things, and their title rows</p>
+            <div class="stack">
+                <tm-page-header title="Records" subtitle="Page header, with an optional back button and actions" back="gallery:back">
+                    <tm-button variant="secondary" icon="refresh-cw">Refresh</tm-button>
+                </tm-page-header>
+                <tm-panel title="Customer" subtitle="Since 2021" icon="user">
+                    <tm-icon-button slot="actions" icon="edit-2" label="Edit"/>
+                    <tm-icon-button slot="actions" icon="more-vertical" label="More"/>
+                    <p class="tm-body">Dana Whitfield, 2 open tickets.</p>
+                    <p class="tm-section-label">Billing</p>
+                    <div class="tm-field-pair">
+                        <tm-field label="Card" value="•••• 4242"/>
+                        <tm-field label="Expires" value="04/29"/>
+                    </div>
+                </tm-panel>
+                <div class="tm-surface tm-sunken sticky-demo">
+                    <tm-pane-header title="Sticky header" subtitle="Glass, over a list that scrolls under it" icon="inbox" sticky="true">
+                        <tm-icon-button icon="plus" label="New"/>
+                    </tm-pane-header>
+                </div>
+            </div>
+        </div>
+
+        <div class="tm-surface section" id="dialog">
+            <h2 class="tm-subtitle">Dialog</h2>
+            <p class="tm-body tm-muted section-description">Glass sheet, actions at the bottom right</p>
+            <div class="tm-dialog tm-glass dialog-preview"><div class="tm-noise"/>
+                <div class="tm-dialog-scroll">
+                    <div class="tm-dialog-header">
+                        <p class="tm-title">Delete this record?</p>
+                        <p class="tm-body tm-muted">Its notes are deleted too. This can't be undone.</p>
+                    </div>
+                    <div class="tm-dialog-actions">
+                        <tm-button variant="ghost">Cancel</tm-button>
+                        <tm-button variant="danger">Delete</tm-button>
+                    </div>
+                </div>
+            </div>
+            <div class="specimen-row" style="margin-top: var(--tm-space-md);">
+                <tm-button variant="secondary" action="gallery:dialog">Open as a real dialog</tm-button>
+                <tm-button variant="secondary" action="gallery:delete">Two step delete</tm-button>
+                <tm-button variant="secondary" action="gallery:edit">Edit one value</tm-button>
+                <tm-button variant="secondary" action="gallery:fullscreen">Full screen</tm-button>
             </div>
         </div>
 

@@ -1,4 +1,5 @@
 #include "tmui/components/Selection.hpp"
+#include "tmui/components/Containers.hpp"
 
 #include "KitElement.hpp"
 #include "tmui/Kit.hpp"
@@ -39,6 +40,7 @@ std::vector<Option> readOptions(const Rml::Element* element)
         option.label = Rml::StringUtilities::DecodeRml(child->GetInnerRML());
         option.value = attribute(child, "value", option.label);
         option.dot = toneFromString(attribute(child, "tone"));
+        option.badge = attribute(child, "badge");
         options.push_back(std::move(option));
     }
     return options;
@@ -50,6 +52,8 @@ void addOption(Rml::Element* parent, const Option& option)
     element->SetAttribute("value", option.value);
     if (option.dot)
         element->SetAttribute("tone", Rml::String(toString(*option.dot)));
+    if (!option.badge.empty())
+        element->SetAttribute("badge", option.badge);
     addText(element, option.label);
 }
 
@@ -251,6 +255,46 @@ private:
     std::vector<std::pair<Rml::Element*, std::string>> segments_;
 };
 
+/** <tm-tabs value>: a row of tabs that scrolls sideways, each with an optional count, over a divider */
+class ElementTabs final : public ChoiceElement {
+public:
+    using ChoiceElement::ChoiceElement;
+
+protected:
+    Names watched() const override { return {}; }
+
+    void build() override
+    {
+        Rml::Element* row = generated("div", "tm-tabs-row");
+        tabs_.clear();
+        for (const Option& option : readOptions(this)) {
+            Rml::Element* tab = addElement(row, "div", "tm-tab tm-clickable");
+            addElement(tab, "div", "tm-tint");
+            Rml::Element* head = addElement(tab, "div", "tm-tab-head");
+            addText(addElement(head, "span", "tm-tab-label"), option.label);
+            if (!option.badge.empty())
+                addText(addElement(head, "span", "tm-tab-badge"), option.badge);
+            addElement(tab, "div", "tm-tab-line");
+            listen(tab, Rml::EventId::Click, [this, value = option.value](Rml::Event&) {
+                if (attribute(this, "value") != value)
+                    pick(this, value);
+            });
+            tabs_.push_back({tab, option.value});
+        }
+        generated("div", "tm-divider");
+    }
+
+    void sync() override
+    {
+        const std::string current = attribute(this, "value");
+        for (const auto& [tab, value] : tabs_)
+            tab->SetClass("tm-selected", value == current);
+    }
+
+private:
+    std::vector<std::pair<Rml::Element*, std::string>> tabs_;
+};
+
 /** <tm-switch>, <tm-checkbox>, <tm-radio> and <tm-chip>: flip checked= on click and send a change event */
 class ElementToggle final : public KitElement {
 public:
@@ -314,6 +358,8 @@ void registerSelection()
     static Rml::ElementInstancerGeneric<ElementDropdown> dropdown;
     static Rml::ElementInstancerGeneric<ElementSegmented> segmented;
     static Rml::ElementInstancerGeneric<ElementToggle> toggle;
+    static Rml::ElementInstancerGeneric<ElementTabs> tabs;
+    Rml::Factory::RegisterElementInstancer("tm-tabs", &tabs);
     Rml::Factory::RegisterElementInstancer("tm-dropdown", &dropdown);
     Rml::Factory::RegisterElementInstancer("tm-segmented", &segmented);
     for (const char* tag : {"tm-switch", "tm-checkbox", "tm-radio", "tm-chip"})
@@ -408,6 +454,28 @@ Segmented::Segmented(Rml::Element* parent, const std::vector<Option>& options, s
     setDisabled(settings.disabled);
     setOptions(options);
     setValue(value);
+}
+
+Tabs::Tabs(Rml::Element* parent, const std::vector<Option>& tabs, std::string_view value)
+    : Choice(create(parent, "tm-tabs"))
+{
+    if (!element_)
+        return;
+    setOptions(tabs);
+    setValue(value);
+}
+
+Tabs& Tabs::setBadge(std::string_view value, std::string_view badge)
+{
+    if (!element_)
+        return *this;
+    // Set as new options, so the tabs are built again
+    std::vector<Option> options = detail::readOptions(element_);
+    for (Option& option : options)
+        if (option.value == value)
+            option.badge = std::string(badge);
+    setOptions(options);
+    return *this;
 }
 
 // --- Toggle ---

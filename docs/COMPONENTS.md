@@ -156,7 +156,84 @@ tmui::Checkbox(form, "Charge tax", true).onChange([&](bool on) { tax = on; });
   segmented controls send `change` with `value`.
 - Options from code: `setOptions({...})`; from markup, `<tm-option>` children.
 
-The switch row with a title (TmSwitchRow) comes with the list rows in 3c.
+## Lists and tabs (TmListRow.kt, TmTabs.kt, TmScrollColumn.kt)
+
+```html
+<tm-tabs value="people">
+    <tm-option value="people">People</tm-option>
+    <tm-option value="items" badge="12">Items</tm-option>
+</tm-tabs>
+<tm-list-row title="Dana Whitfield" subtitle="2 items" icon="user" selected="true" action="open-customer">
+    <span class="tm-caption tm-muted">1 open</span>
+</tm-list-row>
+<tm-switch-row title="Remember login" subtitle="Save it after logging in" icon="lock" checked="true"/>
+<div class="tm-scroll-column" style="height: 96dp">...</div>
+```
+
+```cpp
+tmui::Tabs(screen, {{"people", "People"}, {.value = "items", .label = "Items", .badge = "12"}}, "people")
+    .onSelect([&](const std::string& tab) { show(tab); });
+tmui::ListRow(list, {.title = "Dana Whitfield", .subtitle = "2 items", .icon = "user"}).onClick([&] { open(1042); });
+tmui::SwitchRow(settings, {.title = "Remember login", .icon = "lock"}, true).onChange([&](bool on) { remember = on; });
+```
+
+- A list row's own children go on the right. Put text there in an element (`<span>`): RmlUi doesn't draw bare text
+  in a flex row. Elements with `slot="leading"` replace the icon.
+- A row is clickable (hover tint, focus ring, Enter and Space) once it has `onClick`, an `action`, or
+  `clickable="true"`; otherwise it only holds a control. `selected` adds the accent bar and tint.
+- A switch row flips when clicked anywhere and sends `change` with `checked`, like `tm-switch`.
+- Tabs send `change` with `value`, like the other choosing controls, and scroll sideways when they don't fit.
+  `Tabs::setBadge(value, "3")` changes a count.
+
+## Panels and headers (TmPanel.kt, TmPageHeader.kt)
+
+```html
+<tm-page-header title="Records" subtitle="All of them" back="nav:back">
+    <tm-button variant="secondary" icon="refresh-cw">Refresh</tm-button>
+</tm-page-header>
+<tm-panel title="Customer" subtitle="Since 2021" icon="user">
+    <tm-icon-button slot="actions" icon="edit-2" label="Edit"/>
+    <p class="tm-body">Dana Whitfield</p>
+    <p class="tm-section-label">Billing</p>
+</tm-panel>
+<tm-pane-header title="Tickets" subtitle="12 open" sticky="true"><tm-icon-button icon="plus" label="New"/></tm-pane-header>
+```
+
+```cpp
+tmui::PageHeader header(screen, {.title = "Records"});
+header.onBack([&] { goBack(); });
+header.addAction("Refresh", {.variant = tmui::Variant::Secondary, .icon = "refresh-cw"}, [&] { reload(); });
+tmui::Panel panel(screen, {.title = "Customer", .icon = "user"});
+panel.addIconAction("edit-2", "Edit", [&] { edit(); });
+tmui::addSectionLabel(panel.element(), "Billing");
+```
+
+- `back="true"` shows the back button; `back="name"` also runs that action. Elements with `slot="title"` take the
+  title's place, for a title with a badge or a number.
+- A panel's content is its children; `slot="actions"` children go to the right of its title row (TmPaneHeader).
+  Without a title there's no title row.
+- `sticky="true"` puts a pane header on glass (TmStickyHeader), for pinning over a list that scrolls under it.
+
+## Dialogs and snackbars (TmDialog.kt, TmConfirmDeleteDialog.kt, TmTextEditDialog.kt, TmFullScreenDialog.kt, TmFeedback.kt)
+
+```cpp
+tmui::confirmDelete(context, {.itemName = "Customer", .twoStep = true, .note = "Invoices are kept."}, [&] { remove(); });
+tmui::editText(context, {.label = "Name", .value = name, .hint = "Shown on every page"},
+    [&](const std::string& value) { return rename(value); }); // false keeps it open and marks the value wrong
+auto photo = tmui::FullScreenDialog::open(context, {.onKey = [&](Rml::Event& key) { return nextPhoto(key); }});
+photo.content()->SetInnerRML("<img src='...'/>");
+tmui::showSnackbar(context, "Ticket deleted", {.actionLabel = "Undo", .onAction = [&] { restore(); }});
+```
+
+- `confirmDelete` asks "Delete this customer?"; with `twoStep` its button says Continue, then it asks "Delete it
+  for good?" before `onConfirm` runs. `confirmDeleteText` gives the words of each step.
+- `editText` focuses the field with the caret after the text; Enter or Save checks the value.
+- The full screen dialog closes from its X, Escape or a click around it. `onKey` gets keys first.
+- Snackbars queue and show one at a time at the bottom of the window, in a layer that doesn't take the focus or
+  block clicks around them. They go after 4 seconds, or 10 with an action; `SnackbarDuration::Indefinite` stays
+  until `dismissSnackbar`. `<div class="tm-snackbar tm-glass">` (or `addSnackbar`) shows one in place.
+- `Dialog::setTitle` and `setDescription` change an open dialog. `ConfirmOptions::onCancel` runs on Cancel,
+  Escape or a click outside.
 
 ## Screenshots (Linux arm64)
 
@@ -167,3 +244,11 @@ The switch row with a title (TmSwitchRow) comes with the list rows in 3c.
 | Fields | Choosing and search | Fields, light |
 |---|---|---|
 | ![fields](phase3/fields-dark.png) | ![choosing](phase3/choosing-dark.png) | ![fields light](phase3/fields-light.png) |
+
+| Lists and tabs | Lists, light | Panels and headers |
+|---|---|---|
+| ![lists](phase3/lists-dark.png) | ![lists light](phase3/lists-light.png) | ![panels](phase3/panels-dark.png) |
+
+| Two step delete | Edit one value | Snackbar | Full screen |
+|---|---|---|---|
+| ![delete](phase3/dialog-delete.png) | ![edit](phase3/dialog-edit.png) | ![snackbar](phase3/dialog-snackbar.png) | ![full screen](phase3/dialog-fullscreen.png) |

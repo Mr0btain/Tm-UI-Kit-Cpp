@@ -43,3 +43,9 @@ tm-segmented.picker { flex: 0 1 auto; min-width: 140dp; }
 .swatch > .chip { width: 72dp; height: 40dp; border-radius: var(--tm-radius-chip); border: 1dp var(--tm-hairline); margin-bottom: var(--tm-space-xs); }
 .tone-swatch > .chips { display: flex; flex-direction: row; margin-bottom: var(--tm-space-xs); }
 .tone-swatch .half { width: 36dp; height: 40dp; border-radius: var(--tm-radius-chip); text-align: center; line-height: 40dp; }
+
+/* The Dialog section's preview sits in place, not over a scrim */
+.dialog-preview { margin: 0; max-height: none; }
+.sticky-demo { padding: var(--tm-space-sm); decorator: horizontal-gradient(var(--tm-accent-soft) var(--tm-success-soft)); }
+.fullscreen-demo { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: var(--tm-space-sm); }
+.fullscreen-demo > .tm-icon { width: 48dp; height: 48dp; image-color: var(--tm-text-muted); }

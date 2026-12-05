@@ -74,13 +74,67 @@ Rml::Element* KitElement::generated(const char* tag, std::string_view classes, b
     return addElement(this, tag, all, atEnd ? nullptr : firstOwnChild());
 }
 
+bool KitElement::hasSlotted(const char* name) const
+{
+    for (int i = 0; i < GetNumChildren(); ++i)
+        if (attribute(GetChild(i), "slot") == name)
+            return true;
+    return false;
+}
+
+void KitElement::fillSlot(Rml::Element* container, const char* name)
+{
+    if (!container)
+        return;
+    slots_.emplace_back(container, name);
+}
+
+void KitElement::moveSlotted()
+{
+    if (slots_.empty())
+        return;
+    const bool wasBuilding = building_;
+    building_ = true;
+    for (int i = 0; i < GetNumChildren();) {
+        Rml::Element* child = GetChild(i);
+        Rml::Element* target = nullptr;
+        if (!child->IsClassSet("tm-gen"))
+            if (const Rml::Variant* slot = child->GetAttribute("slot"))
+                for (const auto& [container, name] : slots_)
+                    if (name == slot->Get<Rml::String>())
+                        target = container;
+        if (target)
+            target->AppendChild(RemoveChild(child));
+        else
+            ++i;
+    }
+    building_ = wasBuilding;
+}
+
+void KitElement::unslot()
+{
+    // Back to the element, in order, so the next build finds them as its own children again
+    for (const auto& [container, name] : slots_) {
+        for (int i = 0; i < container->GetNumChildren();) {
+            Rml::Element* child = container->GetChild(i);
+            if (child->GetAttribute("slot"))
+                AppendChild(container->RemoveChild(child));
+            else
+                ++i;
+        }
+    }
+    slots_.clear();
+}
+
 void KitElement::rebuild()
 {
     building_ = true;
+    unslot();
     for (int i = GetNumChildren() - 1; i >= 0; --i)
         if (GetChild(i)->IsClassSet("tm-gen"))
             RemoveChild(GetChild(i));
     build();
+    moveSlotted();
     building_ = false;
     dirty_ = false;
     built_ = true;
@@ -94,6 +148,8 @@ void KitElement::OnUpdate()
     Rml::Element::OnUpdate();
     if (dirty_)
         rebuild();
+    else if (!slots_.empty())
+        moveSlotted(); // children added since, with a slot= of their own
 }
 
 void KitElement::OnAttributeChange(const Rml::ElementAttributes& changed)

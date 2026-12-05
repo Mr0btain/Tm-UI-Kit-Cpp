@@ -20,6 +20,8 @@ struct Option {
     std::string label;
     /** A colored dot before the label, like a status (TmDropdown's optionLeading) */
     std::optional<ToneName> dot;
+    /** A count after the label, for tabs (TmTabs' badges). <tm-option badge="12"> */
+    std::string badge;
 };
 
 /**

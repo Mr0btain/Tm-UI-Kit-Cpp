@@ -6,6 +6,7 @@
 //   tm-gallery --size 800x900                window size in dp (narrow windows get one column)
 //   tm-gallery --section badges              start scrolled to a section
 //   tm-gallery --screenshot out.png          draw a few frames, save the last one, exit
+//   tm-gallery --press gallery:dialog       press the button with that action once it's up, to screenshot dialogs
 //   tm-gallery --live                        read the gallery's own files from the source tree, not the build
 
 #include <tmui/tmui.hpp>
@@ -35,6 +36,7 @@ struct Options {
     int height = 860;
     std::string section;
     std::string screenshot;
+    std::string press;
     bool live = false;
 };
 
@@ -58,6 +60,8 @@ Options parseArgs(int argc, char** argv)
             options.section = argv[++i];
         else if (arg == "--screenshot" && hasValue)
             options.screenshot = argv[++i];
+        else if (arg == "--press" && hasValue)
+            options.press = argv[++i];
         else if (arg == "--live")
             options.live = true;
     }
@@ -124,6 +128,65 @@ void buildSearchDemo(Rml::ElementDocument* document)
     tmui::SearchField(document->GetElementById("search-field")).onChange(show);
     tmui::SearchField(document->GetElementById("search-field")).onSubmit([](const std::string& query) {
         std::printf("Search: %s\n", query.c_str());
+    });
+}
+
+/** The Lists section: picking a row selects it; the tabs say which one is open */
+void buildListsDemo(Rml::ElementDocument* document)
+{
+    Rml::Element* rows = document->GetElementById("people-rows");
+    for (int i = 0; i < rows->GetNumChildren(); ++i) {
+        tmui::ListRow row(rows->GetChild(i));
+        row.onClick([rows, i] {
+            for (int j = 0; j < rows->GetNumChildren(); ++j)
+                tmui::ListRow(rows->GetChild(j)).setSelected(j == i);
+        });
+    }
+    tmui::Tabs(document->GetElementById("list-tabs")).onSelect([](const std::string& tab) {
+        std::printf("Tab: %s\n", tab.c_str());
+    });
+}
+
+/** The buttons that open real dialogs and snackbars */
+void buildDialogDemos(tmui::App& app)
+{
+    Rml::Context* context = app.context();
+    app.onAction("gallery:back", [](Rml::Element&) { std::printf("Back\n"); });
+    app.onAction("gallery:snackbar", [context](Rml::Element&) {
+        static int count = 0;
+        tmui::showSnackbar(context, "Record " + std::to_string(++count) + " saved",
+            {.actionLabel = "Undo", .onAction = [] { std::printf("Undo\n"); }});
+    });
+    app.onAction("gallery:dialog", [context](Rml::Element&) {
+        tmui::Dialog dialog = tmui::Dialog::open(context, {.title = "Change password", .description = "Used to sign in."});
+        tmui::PasswordField(dialog.content(), {.label = "Current password"});
+        tmui::PasswordField(dialog.content(), {.label = "New password", .showStrength = true});
+        dialog.addAction("Cancel", {.variant = tmui::Variant::Ghost}, [dialog]() mutable { dialog.close(); });
+        dialog.addAction("Save", {}, [dialog, context]() mutable {
+            dialog.close();
+            tmui::showSnackbar(context, "Password changed");
+        });
+    });
+    app.onAction("gallery:delete", [context](Rml::Element&) {
+        tmui::confirmDelete(context, {.itemName = "Record", .twoStep = true}, [context] {
+            tmui::showSnackbar(context, "Record deleted");
+        });
+    });
+    app.onAction("gallery:edit", [context](Rml::Element&) {
+        tmui::editText(context, {.label = "Name", .value = "Sample", .hint = "Shown at the top of every page"},
+            [context](const std::string& value) {
+                if (value.empty())
+                    return false;
+                tmui::showSnackbar(context, "Name changed to " + value);
+                return true;
+            });
+    });
+    app.onAction("gallery:fullscreen", [context](Rml::Element&) {
+        tmui::FullScreenDialog dialog = tmui::FullScreenDialog::open(context);
+        if (Rml::Element* content = dialog.content())
+            content->SetInnerRML("<div class=\"fullscreen-demo\"><svg class=\"tm-icon\" src=\"tm://icons/monitor.svg\"/>"
+                                 "<p class=\"tm-title\">Full screen dialog</p>"
+                                 "<p class=\"tm-body tm-muted\">For photos. Close it with the X, Escape or a click around it.</p></div>");
     });
 }
 
@@ -205,6 +268,8 @@ int main(int argc, char** argv)
     Pickers pickers(*app, document);
     pickers.build();
     buildSearchDemo(document);
+    buildListsDemo(document);
+    buildDialogDemos(*app);
     app->onAction("gallery:add", [](Rml::Element&) { std::printf("Add one\n"); });
     document->Show();
 
@@ -231,6 +296,13 @@ int main(int argc, char** argv)
                 Rml::Element* space = document->GetElementById("header-space");
                 scroller->SetScrollTop(top - space->GetBox().GetSize(Rml::BoxArea::Border).y);
             }
+        }
+
+        if (frame == 4 && !options.press.empty()) {
+            if (Rml::Element* button = document->QuerySelector("[action=\"" + options.press + "\"]"))
+                button->Click();
+            else
+                std::fprintf(stderr, "Nothing has action=%s\n", options.press.c_str());
         }
 
         tmui::FrameOptions frameOptions;

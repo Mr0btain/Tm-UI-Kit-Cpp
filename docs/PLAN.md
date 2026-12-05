@@ -178,7 +178,9 @@ ghost, danger; small/medium/large; loading spinner), `TmIconButton`, `TmButtonRo
 `TmSearchField`, `highlightMatch` (with its tests), `TmDropdown`, `TmMenu`, `TmSegmented`, `TmFilterChip`,
 `TmSwitch`, `TmCheckbox`, `TmRadio`.
 
-**3c. Containers and dialogs (about 1 week)**
+**3c. Containers and dialogs (about 1 week)**: done, with `TmSwitchRow`, `TmPaneHeader`, `TmStickyHeader` and
+`TmSectionLabel`. Snackbars auto-close after 4 seconds, or 10 with an action, where Compose keeps one with an action
+until it's dismissed.
 `TmPanel`, `TmPageHeader`, `TmListRow`, `TmTabs`, `TmScrollColumn`, `TmDialog`, `TmConfirmDialog`,
 `TmConfirmDeleteDialog`, `TmTextEditDialog`, `TmFullScreenDialog`, `TmSnackbarHost` and its queue.
 

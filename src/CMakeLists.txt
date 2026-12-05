@@ -8,6 +8,7 @@ add_library(tmui STATIC
     core/Window.cpp
     components/Button.cpp
     components/Component.cpp
+    components/Containers.cpp
     components/Dialog.cpp
     components/Elements.cpp
     components/Feedback.cpp
@@ -15,6 +16,7 @@ add_library(tmui STATIC
     components/KitElement.cpp
     components/Menu.cpp
     components/Selection.cpp
+    components/Snackbar.cpp
     components/Surface.cpp
     theme/Fonts.cpp
     theme/Theme.cpp

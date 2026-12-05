@@ -6,11 +6,13 @@
 #include <tmui/Resources.hpp>
 #include <tmui/Theme.hpp>
 #include <tmui/components/Button.hpp>
+#include <tmui/components/Containers.hpp>
 #include <tmui/components/Dialog.hpp>
 #include <tmui/components/Feedback.hpp>
 #include <tmui/components/Inputs.hpp>
 #include <tmui/components/Menu.hpp>
 #include <tmui/components/Selection.hpp>
+#include <tmui/components/Snackbar.hpp>
 #include <tmui/components/Surface.hpp>
 
 #include <RmlUi/Core.h>
@@ -926,3 +928,298 @@ TEST_CASE("toggles: switch, checkbox, chip flip; radios in a group pick one; dis
     CHECK(cashChanges == std::vector<bool>{true});
 }
 
+
+Rml::ElementList byClass(Rml::Element* element, const char* cls)
+{
+    Rml::ElementList found;
+    element->GetElementsByClassName(found, cls);
+    return found;
+}
+
+TEST_CASE("tm-panel: a title row with slot=\"actions\" buttons, kept through a rebuild; no title, no row")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(
+        <tm-panel id="p" title="Customer" subtitle="Since 2021" icon="user">
+            <tm-icon-button slot="actions" icon="edit-2" label="Edit" id="edit"/>
+            <p id="body">Dana</p>
+        </tm-panel>
+        <tm-panel id="plain"><p>Only content</p></tm-panel>)");
+    tmui::Panel panel(doc->GetElementById("p"));
+    Rml::Element* header = panel.element()->GetChild(0);
+    REQUIRE(header->GetTagName() == "tm-pane-header");
+    CHECK(doc->GetElementById("edit")->GetParentNode() == header);
+    CHECK(byClass(header, "tm-pane-title").size() == 1);
+    // Text, then the button, on the right
+    CHECK(header->GetLastChild()->GetId() == "edit");
+
+    int added = 0;
+    panel.addIconAction("plus", "Add", [&] { ++added; });
+    kit.update();
+    CHECK(header->GetNumChildren() == 4); // icon, text, edit, add
+    kit.click(header->GetLastChild());
+    CHECK(added == 1);
+
+    // A new icon builds the header again; the actions move with it
+    panel.setAttribute("icon", "inbox");
+    kit.update();
+    Rml::Element* rebuilt = panel.element()->GetChild(0);
+    CHECK(doc->GetElementById("edit")->GetParentNode() == rebuilt);
+    panel.setTitle("Client");
+    kit.update();
+    CHECK(rebuilt->GetAttribute<Rml::String>("title", "") == "Client");
+
+    Rml::Element* plain = doc->GetElementById("plain");
+    CHECK(plain->GetNumChildren() == 1);
+}
+
+TEST_CASE("tm-page-header: back runs its action or onBack; slot=\"title\" replaces the title")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(
+        <tm-page-header id="h" title="Records" subtitle="All" back="go-back"><tm-button id="refresh">Refresh</tm-button></tm-page-header>
+        <tm-page-header id="t" title="Ignored"><span slot="title" id="custom">Ticket 1042</span></tm-page-header>)");
+    int backs = 0, handled = 0;
+    tmui::onAction(kit.context, "go-back", [&](Rml::Element&) { ++backs; });
+    Rml::Element* header = doc->GetElementById("h");
+    Rml::ElementList buttons;
+    header->GetElementsByClassName(buttons, "tm-page-back");
+    REQUIRE(buttons.size() == 1);
+    kit.click(buttons.front());
+    CHECK(backs == 1);
+    CHECK(header->GetLastChild()->GetId() == "refresh");
+
+    tmui::PageHeader(header).onBack([&] { ++handled; });
+    kit.click(buttons.front());
+    CHECK(handled == 1);
+
+    Rml::Element* custom = doc->GetElementById("custom");
+    CHECK(custom->GetParentNode()->IsClassSet("tm-page-title"));
+    CHECK(byClass(doc->GetElementById("t"), "tm-display").empty());
+}
+
+TEST_CASE("list rows: clickable ones select, switch rows flip by click and Space, disabled ones don't")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(
+        <tm-list-row id="plain" title="Plain" subtitle="Holds a control"><span id="trail">3 open</span></tm-list-row>
+        <tm-switch-row id="sw" title="Remember login" icon="lock"/>
+        <tm-switch-row id="off" title="Locked" disabled="disabled" checked="true"/>
+        <div id="list"/>)");
+    Rml::Element* plain = doc->GetElementById("plain");
+    CHECK_FALSE(plain->IsClassSet("tm-clickable"));
+    CHECK(plain->GetLastChild()->GetId() == "trail");
+    CHECK(byClass(plain, "tm-list-subtitle").front()->GetInnerRML() == "Holds a control");
+
+    tmui::ListRow row(doc->GetElementById("list"), {.title = "Dana", .icon = "user"});
+    int clicks = 0;
+    row.onClick([&] { ++clicks; });
+    kit.update();
+    CHECK(row.element()->IsClassSet("tm-clickable"));
+    kit.click(row.element());
+    CHECK(clicks == 1);
+    row.setSelected(true);
+    kit.update();
+    CHECK(row.element()->IsClassSet("tm-selected"));
+
+    tmui::SwitchRow sw(doc->GetElementById("sw"));
+    std::vector<bool> changes;
+    sw.onChange([&](bool on) { changes.push_back(on); });
+    Rml::Element* inner = sw.element()->GetLastChild();
+    REQUIRE(inner->GetTagName() == "tm-switch");
+    kit.click(inner); // the switch only shows it: the row flips, once
+    CHECK(sw.checked());
+    CHECK(inner->IsClassSet("tm-checked"));
+    CHECK(kit.focused() == sw.element());
+    kit.key(Rml::Input::KI_SPACE);
+    CHECK_FALSE(sw.checked());
+    CHECK(changes == std::vector<bool>{true, false});
+
+    tmui::SwitchRow off(doc->GetElementById("off"));
+    kit.click(off.element());
+    CHECK(off.checked());
+}
+
+TEST_CASE("tm-tabs: click picks, the open one is marked, badges show and change")
+{
+    Kit kit;
+    Rml::ElementDocument* doc = screen(kit, R"(<div id="host"/>)");
+    tmui::Tabs tabs(doc->GetElementById("host"), {{"people", "People"}, {.value = "items", .label = "Items", .badge = "12"}}, "people");
+    std::vector<std::string> picks;
+    tabs.onSelect([&](const std::string& value) { picks.push_back(value); });
+    kit.update();
+    Rml::ElementList all;
+    tabs.element()->GetElementsByClassName(all, "tm-tab");
+    REQUIRE(all.size() == 2);
+    CHECK(all[0]->IsClassSet("tm-selected"));
+    CHECK(byClass(all[1], "tm-tab-badge").front()->GetInnerRML() == "12");
+
+    kit.click(all[1]);
+    CHECK(tabs.value() == "items");
+    CHECK(all[1]->IsClassSet("tm-selected"));
+    CHECK_FALSE(all[0]->IsClassSet("tm-selected"));
+    kit.click(all[1]); // already open
+    CHECK(picks == std::vector<std::string>{"items"});
+
+    tabs.setBadge("items", "");
+    tabs.setBadge("people", "3");
+    kit.update();
+    all.clear();
+    tabs.element()->GetElementsByClassName(all, "tm-tab");
+    CHECK(byClass(all[0], "tm-tab-badge").size() == 1);
+    CHECK(byClass(all[1], "tm-tab-badge").empty());
+    CHECK(all[1]->IsClassSet("tm-selected"));
+}
+
+TEST_CASE("confirmDeleteText: one step, two steps, and the note on the last one (TmConfirmDeleteDialog)")
+{
+    const tmui::ConfirmDeleteOptions one{.itemName = "Ticket", .note = "Its customer is kept."};
+    const tmui::ConfirmDeleteText single = tmui::confirmDeleteText(one, 0);
+    CHECK(single.title == "Delete this ticket?");
+    CHECK(single.message == "This can't be undone. Its customer is kept.");
+    CHECK(single.confirmText == "Delete ticket");
+
+    const tmui::ConfirmDeleteOptions two{.itemName = "Customer", .twoStep = true, .note = "Invoices are kept."};
+    const tmui::ConfirmDeleteText first = tmui::confirmDeleteText(two, 0);
+    CHECK(first.message == "This can't be undone.");
+    CHECK(first.confirmText == "Continue");
+    const tmui::ConfirmDeleteText second = tmui::confirmDeleteText(two, 1);
+    CHECK(second.title == "Delete it for good?");
+    CHECK(second.message == "Everything attached to this customer goes with it, and it can't be brought back. Invoices are kept.");
+    CHECK(second.confirmText == "Delete customer");
+}
+
+TEST_CASE("confirmDelete asks twice when two step; editText checks the value; cancelling calls onCancel")
+{
+    Kit kit;
+    int deleted = 0, cancelled = 0;
+    tmui::Dialog dialog = tmui::confirmDelete(kit.context, {.itemName = "Record", .twoStep = true, .onCancel = [&] { ++cancelled; }},
+        [&] { ++deleted; });
+    kit.update();
+    Rml::Element* confirm = dialog.actions()->GetChild(1);
+    kit.click(confirm);
+    CHECK(dialog.isOpen());
+    CHECK(deleted == 0);
+    CHECK(dialog.overlay().document()->GetElementById("tm-dialog-title")->GetInnerRML() == "Delete it for good?");
+    kit.click(confirm);
+    CHECK_FALSE(dialog.isOpen());
+    CHECK(deleted == 1);
+    CHECK(cancelled == 0);
+    kit.update();
+
+    dialog = tmui::confirmDelete(kit.context, {.itemName = "Record", .onCancel = [&] { ++cancelled; }}, [&] { ++deleted; });
+    kit.update();
+    kit.key(Rml::Input::KI_ESCAPE);
+    CHECK(cancelled == 1);
+    kit.update();
+
+    std::vector<std::string> offered;
+    dialog = tmui::editText(kit.context, {.label = "Name", .value = "Sample", .hint = "Shown on every page"},
+        [&](const std::string& value) {
+            offered.push_back(value);
+            return value != "Sample!";
+        });
+    kit.update();
+    kit.update();
+    Rml::Element* field = dialog.content()->GetFirstChild();
+    // The field has the focus, with the caret after the text
+    REQUIRE(kit.focused());
+    CHECK(kit.focused()->GetParentNode()->GetParentNode() == field);
+    kit.context->ProcessTextInput("!");
+    kit.key(Rml::Input::KI_RETURN);
+    CHECK(offered == std::vector<std::string>{"Sample!"});
+    CHECK(dialog.isOpen());
+    CHECK(field->IsClassSet("tm-error"));
+    kit.key(Rml::Input::KI_BACK);
+    kit.click(dialog.actions()->GetChild(1)); // Save
+    CHECK(offered.back() == "Sample");
+    CHECK_FALSE(dialog.isOpen());
+}
+
+TEST_CASE("full screen dialog: keys go to onKey first; Escape, the X and a click around it close it")
+{
+    Kit kit;
+    int dismissed = 0;
+    std::vector<int> keys;
+    auto open = [&] {
+        auto dialog = tmui::FullScreenDialog::open(kit.context, {.onDismiss = [&] { ++dismissed; }, .onKey = [&](Rml::Event& event) {
+            const int key = event.GetParameter<int>("key_identifier", 0);
+            keys.push_back(key);
+            return key == Rml::Input::KI_RIGHT;
+        }});
+        kit.update();
+        return dialog;
+    };
+    tmui::FullScreenDialog dialog = open();
+    REQUIRE(dialog.content());
+    kit.key(Rml::Input::KI_RIGHT);
+    CHECK(dialog.isOpen());
+    kit.key(Rml::Input::KI_ESCAPE);
+    CHECK_FALSE(dialog.isOpen());
+    CHECK(keys == std::vector<int>{Rml::Input::KI_RIGHT, Rml::Input::KI_ESCAPE});
+    CHECK(dismissed == 1);
+    kit.update();
+
+    dialog = open();
+    Rml::ElementList close;
+    dialog.overlay().document()->GetElementsByClassName(close, "tm-fullscreen-close");
+    REQUIRE(close.size() == 1);
+    kit.click(close.front());
+    CHECK_FALSE(dialog.isOpen());
+    CHECK(dismissed == 2);
+    kit.update();
+
+    dialog = open();
+    kit.clickAt({20.f, 20.f}); // in the 80dp around the sheet
+    CHECK_FALSE(dialog.isOpen());
+    CHECK(dismissed == 3);
+}
+
+TEST_CASE("snackbars: one at a time from a queue, timed out or by their action, clicks pass around them")
+{
+    Kit kit;
+    int undos = 0, timedOut = 0, firstClicks = 0;
+    tmui::onClick(kit.byId("first"), [&] { ++firstClicks; });
+    tmui::showSnackbar(kit.context, "Saved", {.onDismiss = [&] { ++timedOut; }});
+    tmui::showSnackbar(kit.context, "Deleted", {.actionLabel = "Undo", .onAction = [&] { ++undos; }});
+    kit.update();
+
+    auto shown = [&]() -> Rml::Element* {
+        for (int i = 0; i < kit.context->GetNumDocuments(); ++i) {
+            Rml::ElementList bars;
+            kit.context->GetDocument(i)->GetElementsByClassName(bars, "tm-snackbar");
+            if (!bars.empty())
+                return bars.size() == 1 ? bars.front() : nullptr;
+        }
+        return nullptr;
+    };
+    REQUIRE(shown());
+    CHECK(byClass(shown(), "tm-snackbar-text").front()->GetInnerRML() == "Saved");
+    CHECK(kit.focused() != shown()); // it doesn't take the focus
+
+    // Clicks outside the snackbar reach the screen under its layer
+    kit.click(kit.byId("first"));
+    CHECK(firstClicks == 1);
+
+    // Short is 4 seconds; each update is half a second
+    for (int i = 0; i < 8; ++i)
+        kit.update();
+    CHECK(timedOut == 1);
+    REQUIRE(shown());
+    CHECK(byClass(shown(), "tm-snackbar-text").front()->GetInnerRML() == "Deleted");
+
+    Rml::ElementList buttons;
+    shown()->GetElementsByTagName(buttons, "tm-button");
+    REQUIRE(buttons.size() == 1);
+    kit.click(buttons.front());
+    CHECK(undos == 1);
+    kit.update();
+    CHECK(shown() == nullptr);
+
+    tmui::showSnackbar(kit.context, "One", {.duration = tmui::SnackbarDuration::Indefinite});
+    tmui::showSnackbar(kit.context, "Two");
+    kit.update();
+    tmui::clearSnackbars(kit.context);
+    kit.update();
+    CHECK(shown() == nullptr);
+}
