@@ -19,6 +19,7 @@ struct App::Impl {
     std::unique_ptr<Window> window;
     Rml::Context* context = nullptr;
     Theme theme;
+    std::unique_ptr<Platform> platform;
     std::vector<std::function<void(SizeClass)>> sizeClassHandlers;
 
     std::mutex postedMutex;
@@ -79,6 +80,21 @@ std::unique_ptr<App> App::create(AppOptions options)
         return nullptr;
     }
     impl->context->SetDensityIndependentPixelRatio(impl->window->dpRatio());
+
+    Impl* raw = impl.get();
+    impl->platform = createSdlPlatform({.window = impl->window->sdlWindow(),
+        .organization = impl->options.organization,
+        .appName = impl->options.appName,
+        .post = [raw](std::function<void()> task) {
+            {
+                std::lock_guard lock(raw->postedMutex);
+                raw->posted.push_back(std::move(task));
+            }
+            Window::wake();
+        }});
+    tmui::setPlatform(impl->platform.get());
+    if (impl->options.rememberTheme)
+        impl->theme.setSettings(loadThemeSettings(impl->platform->settings(), impl->options.theme));
     setSizeClass(impl->context, impl->computeSizeClass());
     impl->theme.apply(impl->context);
 
@@ -91,6 +107,8 @@ App::~App()
 {
     // RmlUi first: its renderer resources go before the window and its GPU context
     shutdown();
+    if (tmui::platform() == impl_->platform.get())
+        tmui::setPlatform(nullptr);
 }
 
 Rml::Context* App::context() const { return impl_->context; }
@@ -99,8 +117,21 @@ Window& App::window() const { return *impl_->window; }
 
 Theme& App::theme() { return impl_->theme; }
 
+Platform& App::platform() { return *impl_->platform; }
+
+void App::setPlatform(std::unique_ptr<Platform> platform)
+{
+    if (!platform)
+        return;
+    if (tmui::platform() == impl_->platform.get())
+        tmui::setPlatform(platform.get());
+    impl_->platform = std::move(platform);
+}
+
 void App::applyTheme()
 {
+    if (impl_->options.rememberTheme)
+        saveThemeSettings(impl_->platform->settings(), impl_->theme.settings());
     impl_->theme.apply(impl_->context);
     impl_->redraw = true;
 }
@@ -176,7 +207,7 @@ FrameResult App::frame(const FrameOptions& options)
 
     impl_->window->beginFrame();
     context->Render();
-    result.screenshotSaved = impl_->window->endFrame(options.screenshot);
+    result.screenshotSaved = impl_->window->endFrame(options.screenshot, options.screenshotHeight);
     result.rendered = true;
     return result;
 }

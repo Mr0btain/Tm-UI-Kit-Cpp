@@ -8,6 +8,8 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace tmui::detail {
 
@@ -60,6 +62,13 @@ protected:
     Rml::Element* generated(const char* tag, std::string_view classes, bool atEnd = false);
     /** The first child that isn't generated, where generated children go before */
     Rml::Element* firstOwnChild() const;
+    /**
+     * Makes [container] (a generated element) the slot called [name]: the element's own children with slot="name" move
+     * into it, now and on each update after. They move back out before the next build, so they're never lost
+     */
+    void fillSlot(Rml::Element* container, const char* name);
+    /** Whether any own child has slot="name" (call in build(), before fillSlot) */
+    bool hasSlotted(const char* name) const;
 
     void rebuild();
     void OnAttributeChange(const Rml::ElementAttributes& changed) override;
@@ -67,6 +76,10 @@ protected:
     void OnUpdate() override;
 
 private:
+    void moveSlotted();
+    void unslot();
+    std::vector<std::pair<Rml::Element*, std::string>> slots_;
+
     bool building_ = false;
     bool syncing_ = false;
     bool dirty_ = true;

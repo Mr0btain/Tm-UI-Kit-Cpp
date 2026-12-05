@@ -6,6 +6,8 @@
 #include <RmlUi/Core.h>
 
 #include <cctype>
+#include <cstdlib>
+#include <memory>
 
 namespace tmui {
 
@@ -198,6 +200,12 @@ protected:
         if (flag(this, "disabled") && IsClassSet("tm-focused"))
             SetClass("tm-focused", false);
         updateTrailing();
+        // autofocus="true": take the focus once built, with the caret after the text
+        if (flag(this, "autofocus")) {
+            RemoveAttribute("autofocus");
+            if (tmui::focus(input_))
+                caretToEnd();
+        }
     }
 
 private:
@@ -375,6 +383,8 @@ void TextField::focus()
 {
     if (Rml::Element* field = input())
         tmui::focus(field);
+    else
+        setAttribute("autofocus", "true");
 }
 
 PasswordField::PasswordField(Rml::Element* parent, const PasswordFieldOptions& options)

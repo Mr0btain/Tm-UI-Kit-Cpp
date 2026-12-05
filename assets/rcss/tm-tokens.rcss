@@ -40,6 +40,22 @@ body {
     --tm-scrim: #00000099;
     --tm-scrollbar: #5f687380;
 
+    --tm-terminal-background: #14171bff;
+    --tm-terminal-surface-sunken: #171b20ff;
+    --tm-terminal-hairline: #ffffff14;
+    --tm-terminal-text: #e6eaf0ff;
+    --tm-terminal-text-muted: #98a2b0ff;
+    --tm-terminal-text-faint: #5f6873ff;
+    --tm-terminal-accent: #7cc4ffff;
+    --tm-terminal-accent-soft: #7cc4ff29;
+    --tm-terminal-success: #6fd39aff;
+    --tm-terminal-success-soft: #6fd39a29;
+    --tm-terminal-warning: #f2b45aff;
+    --tm-terminal-warning-soft: #f2b45a29;
+    --tm-terminal-danger: #f07a6aff;
+    --tm-terminal-danger-soft: #f07a6a29;
+    --tm-terminal-on-warning: #2e1d00ff;
+
     --tm-font-text: Barlow;
     --tm-font-mono: JetBrains Mono;
 

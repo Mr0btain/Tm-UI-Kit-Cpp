@@ -123,6 +123,18 @@ def color_variables(colors) -> list:
     return lines
 
 
+def terminal_variables(dark) -> list:
+    """The palette's dark colors whatever the mode, for TmLogTerminal (Theme::variables sets the same)"""
+    lines = []
+    for key in ["background", "surfaceSunken", "hairline", "text", "textMuted", "textFaint"]:
+        lines.append(f"--tm-terminal-{kebab(key)}: {rcss_color(dark[key])};")
+    for key in ["accent", "success", "warning", "danger"]:
+        lines.append(f"--tm-terminal-{key}: {rcss_color(dark[key]['color'])};")
+        lines.append(f"--tm-terminal-{key}-soft: {rcss_color(dark[key]['soft'])};")
+    lines.append(f"--tm-terminal-on-warning: {rcss_color(dark['warning']['on'])};")
+    return lines
+
+
 def generate_rcss(data) -> str:
     default = data["parsedPalettes"][0]
     default_font = data["fonts"][0]
@@ -134,6 +146,9 @@ def generate_rcss(data) -> str:
     out.append(" */")
     out.append("body {")
     for line in color_variables(default["dark"]):
+        out.append(f"    {line}")
+    out.append("")
+    for line in terminal_variables(default["dark"]):
         out.append(f"    {line}")
     out.append("")
     out.append(f"    --tm-font-text: {default_font['family']};")

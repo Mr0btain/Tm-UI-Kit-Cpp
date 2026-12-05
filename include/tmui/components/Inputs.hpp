@@ -82,7 +82,7 @@ public:
 
     /** The <input> or <textarea> inside, once built (after the first update) */
     Rml::Element* input() const;
-    /** Moves the keyboard focus into the field */
+    /** Moves the keyboard focus into the field, now or (before it's built) as soon as it's built */
     void focus();
 };
 

@@ -1,0 +1,9 @@
+/* The example app's own component, styled only with the kit's variables and text classes (tm_rules.py checks) */
+.ticket-card {
+    width: 220dp;
+    padding: var(--tm-space-md);
+    border-radius: var(--tm-radius-panel);
+}
+.ticket-card > * + * { margin-top: var(--tm-space-sm); }
+.ticket-head { display: flex; flex-direction: row; align-items: center; justify-content: space-between; }
+.ticket-number { font-family: var(--tm-font-mono); }

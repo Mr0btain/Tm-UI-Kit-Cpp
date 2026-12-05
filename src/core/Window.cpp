@@ -1,6 +1,8 @@
 #include "tmui/Window.hpp"
 
 #include "tmui/Resources.hpp"
+#include "tmui/Platform.hpp"
+#include "tmui/components/Files.hpp"
 
 #include "RmlUi_Platform_SDL.h"
 
@@ -14,6 +16,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 #if defined(TMUI_RENDERER_DX12)
@@ -30,10 +33,16 @@ using Renderer = RenderInterface_DX12;
 using Renderer = RenderInterface_GL3;
 #endif
 
-// RmlUi's SDL system interface, with paths joined so scheme:// resources (tm://, app://) resolve
+// RmlUi's SDL system interface, with paths joined so scheme:// resources (tm://, app://) resolve, and the
+// reproducible clock
 class SystemInterface final : public SystemInterface_SDL {
 public:
     using SystemInterface_SDL::SystemInterface_SDL;
+
+    /** Below zero, real time */
+    double fixedTime = -1.0;
+
+    double GetElapsedTime() override { return fixedTime >= 0.0 ? fixedTime : SystemInterface_SDL::GetElapsedTime(); }
 
     void JoinPath(Rml::String& translated, const Rml::String& documentPath, const Rml::String& path) override
     {
@@ -45,8 +54,11 @@ struct Window::Impl {
     explicit Impl(SDL_Window* window) : window(window), systemInterface(window) {}
 
     SDL_Window* window;
+    WindowOptions options;
     SystemInterface systemInterface;
     TextInputMethodEditor_SDL textInput;
+    /** The paths of a file drop as they arrive, given to the drop zone at SDL_EVENT_DROP_COMPLETE */
+    std::vector<std::string> dropped;
     std::unique_ptr<Renderer> renderer;
 #if defined(TMUI_RENDERER_GL3)
     SDL_GLContext glContext = nullptr;
@@ -77,7 +89,9 @@ SDL_Window* openSdlWindow(const WindowOptions& options, bool openGl)
         SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     }
 
-    const float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+    // A fixed scale gives the window exactly that many pixels per dp: sized in pixels, without the OS scaling it up
+    const bool fixedScale = options.scale > 0.f;
+    const float scale = fixedScale ? options.scale : SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
     SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, options.title.c_str());
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, SDL_WINDOWPOS_CENTERED);
@@ -86,7 +100,7 @@ SDL_Window* openSdlWindow(const WindowOptions& options, bool openGl)
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, int(float(options.height) * (scale > 0 ? scale : 1.f)));
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, openGl);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, options.resizable);
-    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, !fixedScale);
     SDL_Window* window = SDL_CreateWindowWithProperties(props);
     SDL_DestroyProperties(props);
 
@@ -169,6 +183,9 @@ std::unique_ptr<Window> Window::create(const WindowOptions& options)
     impl->renderer->SetViewport(width, height);
 
     Rml::SetTextInputHandler(&impl->textInput);
+    impl->options = options;
+    if (options.reproducible)
+        impl->systemInterface.fixedTime = 0.0;
 
     return std::unique_ptr<Window>(new Window(std::move(impl)));
 }
@@ -221,11 +238,22 @@ int Window::pixelHeight() const
 
 float Window::dpRatio() const
 {
+    if (impl_->options.scale > 0.f)
+        return impl_->options.scale;
     const float scale = SDL_GetWindowDisplayScale(impl_->window);
     return scale > 0.f ? scale : 1.f;
 }
 
 namespace {
+
+/** Mouse, keyboard, touch, pen and text input, which a reproducible window ignores */
+bool isUserInput(Uint32 type)
+{
+    return (type >= SDL_EVENT_KEY_DOWN && type < SDL_EVENT_JOYSTICK_AXIS_MOTION) ||
+           (type >= SDL_EVENT_FINGER_DOWN && type < SDL_EVENT_CLIPBOARD_UPDATE) ||
+           (type >= SDL_EVENT_PEN_PROXIMITY_IN && type < SDL_EVENT_CAMERA_DEVICE_ADDED) ||
+           (type >= SDL_EVENT_DROP_FILE && type < SDL_EVENT_AUDIO_DEVICE_ADDED);
+}
 
 // An event that only wakes processEvents, from wake()
 Uint32 wakeEventType()
@@ -248,6 +276,8 @@ bool Window::processEvents(Rml::Context* context, bool wait, bool* sawEvents)
     bool running = true;
     if (sawEvents)
         *sawEvents = false;
+    if (impl_->options.reproducible)
+        impl_->systemInterface.fixedTime += 1.0 / 60.0;
 
     SDL_Event event;
     bool hasEvent;
@@ -262,6 +292,10 @@ bool Window::processEvents(Rml::Context* context, bool wait, bool* sawEvents)
     while (hasEvent) {
         if (sawEvents)
             *sawEvents = true;
+        if (impl_->options.reproducible && isUserInput(event.type)) {
+            hasEvent = SDL_PollEvent(&event);
+            continue;
+        }
         switch (event.type) {
         case SDL_EVENT_QUIT:
             running = false;
@@ -273,6 +307,41 @@ bool Window::processEvents(Rml::Context* context, bool wait, bool* sawEvents)
             impl_->renderer->SetViewport(event.window.data1, event.window.data2);
             RmlSDL::InputEventHandler(context, impl_->window, event);
             break;
+        // Files dragged in from the file manager, for TmDropZone
+        case SDL_EVENT_DROP_BEGIN:
+            impl_->dropped.clear();
+            break;
+        case SDL_EVENT_DROP_POSITION: {
+            const float density = SDL_GetWindowPixelDensity(impl_->window);
+            dragFilesOver(context, event.drop.x * density, event.drop.y * density);
+            break;
+        }
+        case SDL_EVENT_DROP_FILE:
+            if (event.drop.data) {
+                // A path, though some systems hand over the file: URI as it came
+                const std::string data = event.drop.data;
+                if (data.compare(0, 5, "file:") == 0)
+                    for (std::string& path : droppedPaths({data}))
+                        impl_->dropped.push_back(std::move(path));
+                else
+                    impl_->dropped.push_back(data);
+            }
+            break;
+        case SDL_EVENT_DROP_TEXT:
+            // Some file managers drop text/uri-list as text; anything that isn't a local file (a link) is ignored
+            if (event.drop.data)
+                for (std::string& path : droppedPathsFromText(event.drop.data))
+                    impl_->dropped.push_back(std::move(path));
+            break;
+        case SDL_EVENT_DROP_COMPLETE: {
+            const float density = SDL_GetWindowPixelDensity(impl_->window);
+            if (impl_->dropped.empty())
+                dragFilesEnd(context);
+            else
+                dropFiles(context, event.drop.x * density, event.drop.y * density, impl_->dropped);
+            impl_->dropped.clear();
+            break;
+        }
         case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
             context->SetDensityIndependentPixelRatio(dpRatio());
             break;
@@ -315,7 +384,8 @@ namespace {
 
 #if defined(TMUI_RENDERER_GL3)
 // Reads the window's back buffer and writes it to a PNG
-bool writeBackBuffer(const std::string& path, int width, int height)
+/** The window's pixels to a PNG; only the top [keep] rows when that's between 0 and the height */
+bool writeBackBuffer(const std::string& path, int width, int height, int keep)
 {
     using ReadPixels = void (*)(int, int, int, int, unsigned int, unsigned int, void*);
     using BindFramebuffer = void (*)(unsigned int, unsigned int);
@@ -338,20 +408,21 @@ bool writeBackBuffer(const std::string& path, int width, int height)
         for (size_t x = 3; x < stride; x += 4)
             row[x] = 255;
     }
-    return stbi_write_png(path.c_str(), width, height, 4, flipped.data(), int(stride)) != 0;
+    const int rows = keep > 0 && keep < height ? keep : height;
+    return stbi_write_png(path.c_str(), width, rows, 4, flipped.data(), int(stride)) != 0;
 }
 #endif
 
 } // namespace
 
-bool Window::endFrame(const std::string& screenshotPath)
+bool Window::endFrame(const std::string& screenshotPath, int screenshotHeight)
 {
     // RmlUi's renderer draws into its own framebuffers and copies to the window in EndFrame
     impl_->renderer->EndFrame();
     bool saved = false;
 #if defined(TMUI_RENDERER_GL3)
     if (!screenshotPath.empty())
-        saved = writeBackBuffer(screenshotPath, pixelWidth(), pixelHeight());
+        saved = writeBackBuffer(screenshotPath, pixelWidth(), pixelHeight(), screenshotHeight);
     SDL_GL_SwapWindow(impl_->window);
 #endif
     return saved;

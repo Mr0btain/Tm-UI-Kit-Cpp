@@ -2,4 +2,9 @@ build/
 .cache/
 *.png
 !docs/**/*.png
+!tests/visual/reference/*.png
 .idea/
+
+# Python caches
+__pycache__/
+*.pyc

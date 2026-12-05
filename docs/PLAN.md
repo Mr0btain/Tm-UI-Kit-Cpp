@@ -82,7 +82,7 @@ opening URLs, and a small settings store (palette id, font, dark mode). Apps can
 
 ```
 CMakeLists.txt  CMakePresets.json
-cmake/                 dependencies, resource embedding, TmUiKitConsume.cmake for apps
+cmake/                 dependencies, resource embedding, TmUiKit.cmake for apps
 tokens/tm-tokens.json
 tools/                 gen_tokens.py, tm_rules.py
 include/tmui/          public headers: App.hpp, theme/, components/, platform/
@@ -178,11 +178,16 @@ ghost, danger; small/medium/large; loading spinner), `TmIconButton`, `TmButtonRo
 `TmSearchField`, `highlightMatch` (with its tests), `TmDropdown`, `TmMenu`, `TmSegmented`, `TmFilterChip`,
 `TmSwitch`, `TmCheckbox`, `TmRadio`.
 
-**3c. Containers and dialogs (about 1 week)**
+**3c. Containers and dialogs (about 1 week)**: done, with `TmSwitchRow`, `TmPaneHeader`, `TmStickyHeader` and
+`TmSectionLabel`. Snackbars auto-close after 4 seconds, or 10 with an action, where Compose keeps one with an action
+until it's dismissed.
 `TmPanel`, `TmPageHeader`, `TmListRow`, `TmTabs`, `TmScrollColumn`, `TmDialog`, `TmConfirmDialog`,
 `TmConfirmDeleteDialog`, `TmTextEditDialog`, `TmFullScreenDialog`, `TmSnackbarHost` and its queue.
 
-**3d. Data, navigation, files (1.5–2 weeks)**
+**3d. Data, navigation, files (1.5–2 weeks)**: done. Lazy columns need row heights up front (there's no
+measuring), so log lines don't wrap and are selected whole lines at a time. The stepper takes the last step that can
+be opened rather than a function. Drop zones already take the window's file drops through SDL; Phase 4 adds the
+pickers and parsing dropped text.
 - `TmLazyColumn`: a custom element that only creates rows on screen, for long lists.
 - `TmTable` taking a column and row model, `TmStatTile`, `TmCountBar`, `TmKeyValueRow`.
 - `TmLogTerminal` taking a generic `tmui::LogLine` (time, level, tag, message, stack trace) instead of Tm-AppLogger's
@@ -198,20 +203,29 @@ ghost, danger; small/medium/large; loading spinner), `TmIconButton`, `TmButtonRo
 `tmui::Platform` with the SDL3 implementation: file and folder pickers, OS file drop (and the dropped paths parsing,
 ported with its tests), clipboard, open URL, settings store. Apps can swap any of them for their own.
 
-### Phase 5: Gallery, tests and rules (1–2 weeks)
+Done; see [CORE.md](CORE.md#platform). Apps swap the whole platform rather than one service at a time. Added:
+save pickers, `openPath`, Windows paths and `text/uri-list` in the dropped paths parsing, and the theme remembered
+between runs. `openUrl` only opens http, https and mailto links.
 
-- **Gallery app:** every component in every state, with palette, mode, font and reduce transparency pickers. Apps
-  add their own sections and palettes, as with `KitGallery(extraSections = ...)`.
+### Phase 5: Gallery, tests and rules (1–2 weeks): done
+
+- **Gallery app (done, 5b):** every component in every state, with palette, mode, font and reduce transparency
+  pickers. Apps add their own sections and palettes, as with `KitGallery(extraSections = ...)`: see
+  [GALLERY.md](GALLERY.md).
 - **Unit tests:** password strength, highlight match, dropped paths, token generation.
-- **Visual tests:** render each gallery section off-screen to PNG and compare against committed reference images
+- **Visual tests (done, 5c; see [VISUAL_TESTS.md](VISUAL_TESTS.md)):** render each gallery section off-screen to PNG and compare against committed reference images
   with a tolerance. Also produce side-by-side images with the Kotlin kit's `KitGalleryRenderTest` output for review.
   Skia and FreeType draw text slightly differently, so that comparison is reviewed by eye, not pass/fail.
-- **Rules checker:** `tools/tm_rules.py`, the port of `KitRules`, run from an app's tests or CI. It fails on hex or
+- **Rules checker (done, 5a):** `tools/tm_rules.py`, the port of `KitRules`, run from an app's tests or CI. It fails on hex or
   `rgb()` colors and `Rml::Colourb` literals in app code, hand-set `font-size` and `border-radius` in app RCSS, and
   `font-family` outside the kit. Apps add new things to the kit, or as their own `Tm*` component with a gallery
   entry, then use them.
 
-### Phase 6: Packaging, CI, release (about 1 week)
+### Phase 6: Packaging, CI, release (about 1 week): done but the pilot
+
+Done: `cmake/TmUiKit.cmake` (`tmui_add_kit`, apps copy it in), `examples/hello` built by CI the way an app adds the
+kit, `docs/USING.md`, LICENSE and THIRD_PARTY_NOTICES.md, a sanitizer job, and a release with each target's gallery on
+`v*` tags. Version 0.1.0 (`tmui/Version.hpp`). Left: the pilot screen below, which waits on a C++ app to port into.
 
 - **CI matrix** (GitHub-hosted runners, plus Gitea runners if wanted):
 
@@ -227,7 +241,7 @@ ported with its tests), clipboard, open URL, settings store. Apps can swap any o
   rendering settings so the reference images stay stable.
 - **Using it from an app**, the same order the Kotlin kit uses: `TMUI_SOURCE_DIR` or `<sharedLibsDir>/Tm-UI-Kit-Cpp`,
   then `../Tm-UI-Kit-Cpp`, then `FetchContent` from the GitHub mirror at the tag the app pins. Shipped as
-  `cmake/TmUiKitConsume.cmake`.
+  `cmake/TmUiKit.cmake`.
 - Releases are `v*` tags. A `docs/USING.md` with a minimal app, adding palettes, components and gallery sections.
 - License file covering the kit (MIT), fonts (OFL), Feather icons (MIT) and the dependencies.
 - Port one real screen from TicketMan or Tuners Toolkit as a pilot, and fix what it finds.
