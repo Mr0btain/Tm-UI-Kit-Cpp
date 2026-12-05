@@ -34,10 +34,15 @@ target_include_directories(tmui
     PRIVATE "${TMUI_RMLUI_BACKENDS_DIR}"
 )
 target_compile_definitions(tmui PRIVATE RMLUI_SDL_VERSION_MAJOR=3)
+# SDL is public: apps include <SDL3/SDL_main.h> for their main, and reach the window through Window::sdlWindow()
 target_link_libraries(tmui
-    PUBLIC RmlUi::RmlUi
-    PRIVATE SDL3::SDL3-static tmui_stb
+    PUBLIC RmlUi::RmlUi SDL3::SDL3-static
+    PRIVATE tmui_stb
 )
+
+# tmui/Version.hpp, from the project's version
+configure_file("${PROJECT_SOURCE_DIR}/cmake/Version.hpp.in" "${CMAKE_CURRENT_BINARY_DIR}/generated/tmui/Version.hpp" @ONLY)
+target_include_directories(tmui PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 # The kit's assets, built in and read as tm://fonts/..., tm://icons/..., tm://rcss/..., tm://textures/...
 file(GLOB_RECURSE TMUI_ASSET_FILES CONFIGURE_DEPENDS

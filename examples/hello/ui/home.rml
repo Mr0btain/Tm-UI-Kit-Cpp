@@ -1,0 +1,15 @@
+<rml>
+<head>
+    <title>Hello</title>
+    <link type="text/rcss" href="tm://rcss/tm-tokens.rcss"/>
+    <link type="text/rcss" href="tm://rcss/tm-base.rcss"/>
+    <link type="text/rcss" href="tm://rcss/tm-components.rcss"/>
+    <link type="text/rcss" href="home.rcss"/>
+</head>
+<body>
+    <tm-panel title="Hello" subtitle="Tm-UI-Kit-Cpp" icon="user" class="card">
+        <tm-field id="name" label="Your name" placeholder="Dana"/>
+        <div class="tm-button-row"><tm-button action="greet">Say hello</tm-button></div>
+    </tm-panel>
+</body>
+</rml>

@@ -82,7 +82,7 @@ opening URLs, and a small settings store (palette id, font, dark mode). Apps can
 
 ```
 CMakeLists.txt  CMakePresets.json
-cmake/                 dependencies, resource embedding, TmUiKitConsume.cmake for apps
+cmake/                 dependencies, resource embedding, TmUiKit.cmake for apps
 tokens/tm-tokens.json
 tools/                 gen_tokens.py, tm_rules.py
 include/tmui/          public headers: App.hpp, theme/, components/, platform/
@@ -221,7 +221,11 @@ between runs. `openUrl` only opens http, https and mailto links.
   `font-family` outside the kit. Apps add new things to the kit, or as their own `Tm*` component with a gallery
   entry, then use them.
 
-### Phase 6: Packaging, CI, release (about 1 week)
+### Phase 6: Packaging, CI, release (about 1 week): done but the pilot
+
+Done: `cmake/TmUiKit.cmake` (`tmui_add_kit`, apps copy it in), `examples/hello` built by CI the way an app adds the
+kit, `docs/USING.md`, LICENSE and THIRD_PARTY_NOTICES.md, a sanitizer job, and a release with each target's gallery on
+`v*` tags. Version 0.1.0 (`tmui/Version.hpp`). Left: the pilot screen below, which waits on a C++ app to port into.
 
 - **CI matrix** (GitHub-hosted runners, plus Gitea runners if wanted):
 
@@ -237,7 +241,7 @@ between runs. `openUrl` only opens http, https and mailto links.
   rendering settings so the reference images stay stable.
 - **Using it from an app**, the same order the Kotlin kit uses: `TMUI_SOURCE_DIR` or `<sharedLibsDir>/Tm-UI-Kit-Cpp`,
   then `../Tm-UI-Kit-Cpp`, then `FetchContent` from the GitHub mirror at the tag the app pins. Shipped as
-  `cmake/TmUiKitConsume.cmake`.
+  `cmake/TmUiKit.cmake`.
 - Releases are `v*` tags. A `docs/USING.md` with a minimal app, adding palettes, components and gallery sections.
 - License file covering the kit (MIT), fonts (OFL), Feather icons (MIT) and the dependencies.
 - Port one real screen from TicketMan or Tuners Toolkit as a pilot, and fix what it finds.

@@ -1,0 +1,3 @@
+/* Layout only: colors, type and shapes come from the kit */
+body { padding: var(--tm-space-lg); }
+.card > * + * { margin-top: var(--tm-space-md); }

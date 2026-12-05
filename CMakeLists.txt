@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(TmUiKit VERSION 0.0.1 LANGUAGES C CXX)
+project(TmUiKit VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -41,9 +41,9 @@ if(TMUI_BUILD_SPIKE)
     add_subdirectory(spike)
 endif()
 
-if(TMUI_BUILD_GALLERY)
-    add_subdirectory(gallery)
-endif()
+# The gallery library (TmUiKit::gallery) is always there for apps' own galleries; TMUI_BUILD_GALLERY adds the kit's
+# tm-gallery and the example
+add_subdirectory(gallery)
 
 if(TMUI_BUILD_TESTS)
     add_subdirectory(tests)

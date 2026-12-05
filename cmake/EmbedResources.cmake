@@ -9,7 +9,8 @@
 # Paths inside the bundle are relative to ROOT, with forward slashes. NAME must be a valid C identifier.
 # The kit embeds its own assets this way as "tm" (tm://fonts/..., tm://icons/..., tm://rcss/...)
 
-set(TMUI_EMBED_FILE_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/EmbedFile.cmake")
+# Cached, so apps that call tmui_embed_resources from their own folders find it too
+set(TMUI_EMBED_FILE_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/EmbedFile.cmake" CACHE INTERNAL "")
 
 function(tmui_embed_resources target)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "NAME;ROOT" "FILES")

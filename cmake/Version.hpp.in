@@ -1,0 +1,8 @@
+#pragma once
+
+// The kit's version, from project() in its CMakeLists.txt. Generated; edit cmake/Version.hpp.in
+
+#define TMUI_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+#define TMUI_VERSION_MINOR @PROJECT_VERSION_MINOR@
+#define TMUI_VERSION_PATCH @PROJECT_VERSION_PATCH@
+#define TMUI_VERSION "@PROJECT_VERSION@"
